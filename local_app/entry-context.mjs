@@ -112,14 +112,19 @@ export function paperTick(records=[], candidate, quotes={}, now=Date.now(), fee=
 }
 export function paperReport(records=[],snapshotCount=0) {
   const groups=new Map();
-  for(const r of records){for(const key of ['All V2 paper entries','Setup: '+r.setup,'Stage: '+r.stage,'DTE: '+(r.dte??'unknown'),'Delta: '+(Number.isFinite(r.delta)?(Math.floor(Math.abs(r.delta)*10)/10).toFixed(1):'unknown'),'Volume score: '+(r.volume??'unknown'),'Trade score: '+(Number.isFinite(r.score)?Math.floor(r.score/10)*10:'unknown')]){
-    const a=groups.get(key)||[];a.push(r);groups.set(key,a);
-  }}
-  return {snapshotCount,paperCount:records.length,reports:[...groups].map(([label,rows])=>{const v=rows.filter(r=>Number.isFinite(r.p30));const v60=rows.filter(r=>Number.isFinite(r.p60));const metrics=[['30m','p30'],['60m','p60'],['near close','eod'],['expiry near close','expiry']].map(([name,key])=>{const obs=rows.filter(r=>Number.isFinite(r[key]));return obs.length?name+' n='+obs.length+', win '+Math.round(100*obs.filter(r=>r[key]>0).length/obs.length)+'%, avg }).concat([{label:'Coverage',status:'Bid-side observed outcomes per contract; gaps stay missing. Near-close samples are not official settlement. Excursions are observed on entry day only.'}])};
-}
-+(obs.reduce((sum,r)=>sum+r[key],0)/obs.length).toFixed(2):null;}).filter(Boolean);const observed=rows.filter(r=>Number.isFinite(r.worst)&&Number.isFinite(r.best));if(observed.length)metrics.push('avg adverse }).concat([{label:'Coverage',status:'Bid-side observed outcomes, per contract; gaps stay missing. EOD and expiry require archived quotes.'}])};
-}
-+(observed.reduce((sum,r)=>sum+r.worst,0)/observed.length).toFixed(2)+', favorable }).concat([{label:'Coverage',status:'Bid-side observed outcomes, per contract; gaps stay missing. EOD and expiry require archived quotes.'}])};
-}
-+(observed.reduce((sum,r)=>sum+r.best,0)/observed.length).toFixed(2));return {label,status:metrics.join('; ')||'Collecting executable quote outcomes'};}).concat([{label:'Coverage',status:'Bid-side observed outcomes, per contract; gaps stay missing. EOD and expiry require archived quotes.'}])};
+  for(const r of records) {
+    const keys=['All V2 paper entries','Setup: '+r.setup,'Stage: '+r.stage,'DTE: '+(r.dte??'unknown'),'Delta: '+(Number.isFinite(r.delta)?(Math.floor(Math.abs(r.delta)*10)/10).toFixed(1):'unknown'),'Volume score: '+(r.volume??'unknown'),'Trade score: '+(Number.isFinite(r.score)?Math.floor(r.score/10)*10:'unknown')];
+    for(const key of keys){const a=groups.get(key)||[];a.push(r);groups.set(key,a);}
+  }
+  const reports=[...groups].map(([label,rows])=>{
+    const metrics=[['30m','p30'],['60m','p60'],['near close','eod'],['expiry near close','expiry']].map(([name,key])=>{
+      const obs=rows.filter(r=>Number.isFinite(r[key]));
+      return obs.length?name+' n='+obs.length+', win '+Math.round(100*obs.filter(r=>r[key]>0).length/obs.length)+'%, avg USD '+(obs.reduce((sum,r)=>sum+r[key],0)/obs.length).toFixed(2):null;
+    }).filter(Boolean);
+    const observed=rows.filter(r=>Number.isFinite(r.worst)&&Number.isFinite(r.best));
+    if(observed.length)metrics.push('avg adverse USD '+(observed.reduce((sum,r)=>sum+r.worst,0)/observed.length).toFixed(2)+', favorable USD '+(observed.reduce((sum,r)=>sum+r.best,0)/observed.length).toFixed(2));
+    return {label,status:metrics.join('; ')||'Collecting executable quote outcomes'};
+  });
+  reports.push({label:'Coverage',status:'Bid-side observed outcomes per contract; gaps stay missing. Near-close samples are not official settlement. Excursions are observed on entry day only.'});
+  return {snapshotCount,paperCount:records.length,reports};
 }
