@@ -215,7 +215,7 @@ async function terminalPayload() {
   const rec = calculated.contractRecommendation;
   const opt = rec?.recommended;
   const q = opt ? optionLiveQuote(opt) : {};
-  const paperChanged = paperTick(state.paperEntries, opt ? {symbol:opt.streamerSymbol || optionPrimaryLiveSymbol(opt), ask:q.ask, allowed:rec.finalDecision === 'BUY', setup:rec.setupId, stage:rec.entryTiming?.stage || 'CONFIRMED', dte:opt.dte, delta:opt.delta, volume:calculated.volumeScore, score:calculated.tradeScore, version:VERSION} : null, live.symbols, Date.now(), Math.max(0,numberOrNull(state.config.paperRoundTripFee) ?? 1));
+  const paperChanged = paperTick(state.paperEntries, opt ? {symbol:opt.streamerSymbol || optionPrimaryLiveSymbol(opt), ask:q.ask, allowed:rec.finalDecision === 'BUY', setup:rec.setupId, stage:rec.entryTiming?.stage || 'CONFIRMED', dte:opt.dte, expiration:opt.expiration, delta:opt.delta, volume:calculated.volumeScore, score:calculated.tradeScore, version:VERSION} : null, live.symbols, Date.now(), Math.max(0,numberOrNull(state.config.paperRoundTripFee) ?? 1));
   state.paperEntries = state.paperEntries.slice(-1000);
   calculated.backtestReport = paperReport(state.paperEntries, state.signalSnapshots.length);
   const signalLogged = recordSignalSnapshotIfNeeded(state, calculated);
@@ -741,6 +741,7 @@ function calculate(input, state = {}) {
   return {
     algorithmVersion:VERSION,
     macro, economicEvent:event,
+    addWatch: positionManagement.active && positionManagement.position?.type==='C' && positionManagement.signal==='HOLD' && ['bullishCallMomentum','vwapBounce'].some(id=>calculateEntryTimingScore(strategyContext,null,strategyScores[id],'bullish').label==='ENTER' && !strategyScores[id].starter) ? 'Underlying confirmation present; verify actual position risk and current contract before any add.' : 'No confirmed add; existing position management takes priority.',
     market,
     silver: silverValidation,
     dynamicRatio,
@@ -1647,8 +1648,7 @@ function primaryManagedPosition(ctx = {}) {
   const selected = selectedKey ? rows.find(row => positionKeyMatches(row, selectedKey)) : null;
   if (rows.length) return managedPositionFromBase(selected || rows[0], ctx, 'tastytrade');
   const tracked = ctx.input?.trackPosition === true
-    || String(ctx.input?.trackPosition || '').toUpperCase() === 'TRUE'
-    || ctx.market?.entryOverride !== null && ctx.market?.entryOverride !== undefined;
+    || String(ctx.input?.trackPosition || '').toUpperCase() === 'TRUE';
   if (!tracked || !ctx.selectedOption) return null;
   return managedPositionFromSelected(ctx.selectedOption, ctx);
 }
@@ -1806,7 +1806,6 @@ function positionManagementLevels(ctx = {}, position = {}, direction = 'bullish'
 
 function hasTrackedPosition(ctx) {
   if (ctx.input?.trackPosition === true || String(ctx.input?.trackPosition || '').toUpperCase() === 'TRUE') return true;
-  if (ctx.market?.entryOverride !== null && ctx.market?.entryOverride !== undefined) return true;
   return (ctx.state?.tastytradePositions || []).some(row => Math.abs(normalizePositionRecord(row).quantity || 0) > 0);
 }
 
@@ -2029,6 +2028,8 @@ function calculateContractRecommendation(ctx) {
   let entryTiming = calculateEntryTimingScore(ctx, recommended, setup, direction);
   if (recommended?.volatilityContext?.blocked) entryTiming = {score:55,label:'WAIT',reason:'IV expansion or five-vol-point crush stress exceeds limit.'};
   const finalDecision = finalContractDecision(recommended, entryTiming, setup, ctx);
+  const previousStarter = recommended && (ctx.state.paperEntries || []).findLast(r=>r.symbol===recommended.streamerSymbol && r.stage==='STARTER' && r.date===entrySessionDate() && Date.now()-r.time<90*60000);
+  if (entryTiming.stage==='CONFIRMED' && previousStarter) entryTiming={...entryTiming,fraction:0.75,stage:'ADD CONFIRMATION',reason:entryTiming.reason+' Prior paper starter: remaining planned risk fraction 75% (only if starter was actually taken and still valid).'};
   const reason = contractRecommendationReason(recommended, entryTiming, finalDecision, setup, ctx);
 
   return {
@@ -2802,8 +2803,8 @@ function calculateDataQuality({ market, selectedOption, silverValidation, option
   if (open && !live.connected) badReasons.push('DXLink live feed is offline');
   if (!Number.isFinite(market.slv.price)) badReasons.push('SLV price is missing');
   else if (open && slvAge > 180) badReasons.push(`SLV live quote is stale or missing (${formatAge(slvAge)})`);
-  if (!selectedOption) badReasons.push('No selected SLV option contract');
-  else if (!optionsLive) badReasons.push(`Selected option quote is stale or missing (${formatAge(optionAge)})`);
+  if (!selectedOption) warningReasons.push('No selected SLV option contract; evaluating live candidates separately');
+  else if (!optionsLive) warningReasons.push(`Selected option quote is stale or missing (${formatAge(optionAge)})`);
   if (!silverValidation.valid && !Number.isFinite(market.slv.price)) badReasons.push('Silver feed is invalid and no SLV fallback price is available');
   if (badReasons.length) return { status: 'BAD', reason: badReasons.join('; ') + '.' };
   if (open && slvAge > 60) warningReasons.push(`SLV quote is older than 60 seconds (${formatAge(slvAge)})`);
@@ -2982,7 +2983,7 @@ function normalizeOptionRecord(row = {}) {
   const ask = numberOrNull(row.ask ?? row['ask-price']);
   const mid = numberOrNull(row.mid ?? row.mark ?? row['mark-price']) ?? (bid !== null && ask !== null ? round2((bid + ask) / 2) : bid ?? ask ?? null);
   const streamerSymbol = row.streamerSymbol || row['streamer-symbol'] || row.dxSymbol || row['dx-symbol'] || parsedSymbol?.streamerSymbol || optionStreamerSymbolFromParts('SLV', expiration, type, strike);
-  const dte = numberOrNull(row.dte ?? row['days-to-expiration'] ?? row.daysToExpiration) ?? daysToExpiration(expiration);
+  const dte = daysToExpiration(expiration) ?? numberOrNull(row.dte ?? row['days-to-expiration'] ?? row.daysToExpiration);
   const option = {
     symbol,
     streamerSymbol,
@@ -3109,9 +3110,11 @@ function optionStreamerSymbolFromParts(underlying, expiration, type, strike) {
 
 function daysToExpiration(expiration) {
   if (!expiration) return null;
-  const exp = new Date(`${expiration}T16:00:00-04:00`).getTime();
-  if (!Number.isFinite(exp)) return null;
-  return Math.max(0, Math.ceil((exp - Date.now()) / 86400000));
+  const today = entrySessionDate();
+  const exp = Date.parse(`${expiration}T00:00:00Z`);
+  const start = Date.parse(`${today}T00:00:00Z`);
+  if (!Number.isFinite(exp) || !Number.isFinite(start)) return null;
+  return Math.round((exp-start)/86400000);
 }
 
 function optionSymbolsForLive(state, slvPrice) {
@@ -3208,6 +3211,7 @@ function liveSubscriptionSymbols(state, requestedSymbols = []) {
     'GLD',
     'GDX',
     ...Object.values(macroSymbols(state.config)),
+    ...(state.paperEntries || []).filter(r=>!r.closed).map(r=>r.symbol).filter(Boolean).slice(-40),
     ...optionSymbolsForLive(state, slvPrice),
     ...optionStreamerSymbols(state.inputs),
     ...positionSymbolsForLive(state)
@@ -4089,7 +4093,8 @@ function applyLiveQuotesToInputs(state) {
 }
 
 function entrySessionDate(date = new Date()) {
-  return new Intl.DateTimeFormat('en-CA', { timeZone:'America/New_York', year:'numeric', month:'2-digit', day:'2-digit' }).format(date);
+  const p=Object.fromEntries(new Intl.DateTimeFormat('en-CA', {timeZone:'America/New_York',year:'numeric',month:'2-digit',day:'2-digit'}).formatToParts(date).map(x=>[x.type,x.value]));
+  return `${p.year}-${p.month}-${p.day}`;
 }
 
 function updateLiveSession(symbol, price, size) {
@@ -4101,6 +4106,7 @@ function updateLiveSession(symbol, price, size) {
     live.session = {date, firstMinute:minutes, bars:[], slvVwapDollars:0, slvVwapShares:0, slvOpeningRangeHigh:null, slvOpeningRangeLow:null};
   }
   const session = live.session;
+  if (session.bars.at(-1) && Math.floor(Date.now()/60000)-session.bars.at(-1).minute>3) session.firstMinute = null;
   if (Number.isFinite(size) && size > 0) {
     session.slvVwapDollars += price * size;
     session.slvVwapShares += size;
