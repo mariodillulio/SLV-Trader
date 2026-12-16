@@ -91,22 +91,35 @@ export function paperTick(records=[], candidate, quotes={}, now=Date.now(), fee=
   for(const r of records) {
     if(r.closed)continue;
     const elapsed=(now-r.time)/60000,q=quotes[r.symbol];
-    if(e.date!==r.date||e.minute>=960||elapsed>65){r.closed=true;changed=true;continue;}
-    if(!isFresh(q?.quoteAt,now,45)||!(q.bid>0)||q.ask<q.bid)continue;
-    const pnl=(q.bid-r.ask)*100-fee;
-    if(r.best===null||pnl>r.best){r.best=pnl;changed=true;}
-    if(r.worst===null||pnl<r.worst){r.worst=pnl;changed=true;}
-    for(const [key,mins] of [['p30',30],['p60',60]])if(r[key]===null&&elapsed>=mins&&elapsed<=mins+2){r[key]=pnl;changed=true;}
+    if(!Number.isFinite(r.time)||!r.date||e.date>(r.expiration||r.date)){r.closed=true;changed=true;continue;}
+    const valid=isFresh(q?.quoteAt,now,45)&&q.bid>0&&q.ask>=q.bid;
+    if(valid&&e.minute>=570&&e.minute<960){
+      const pnl=(q.bid-r.ask)*100-(r.fee??fee);
+      if(e.date===r.date){
+        if(r.best===null||pnl>r.best){r.best=pnl;changed=true;}
+        if(r.worst===null||pnl<r.worst){r.worst=pnl;changed=true;}
+        for(const [key,mins] of [['p30',30],['p60',60]])if(r[key]===null&&elapsed>=mins&&elapsed<=mins+2){r[key]=pnl;changed=true;}
+        if(e.minute>=955&&r.eod!==pnl){r.eod=pnl;changed=true;}
+      }
+      if(e.date===r.expiration&&e.minute>=955&&r.expiry!==pnl){r.expiry=pnl;changed=true;}
+    }
+    if(e.date===(r.expiration||r.date)&&e.minute>=960){r.closed=true;changed=true;}
   }
   if(candidate?.symbol&&candidate.ask>0&&candidate.allowed&&!records.some(r=>r.symbol===candidate.symbol&&r.stage===candidate.stage&&now-r.time<30*60000)){
-    records.push({...candidate,time:now,date:e.date,p30:null,p60:null,best:null,worst:null,closed:false});changed=true;
+    records.push({...candidate,time:now,date:e.date,fee,p30:null,p60:null,eod:null,expiry:null,best:null,worst:null,closed:false});changed=true;
   }
   return changed;
 }
 export function paperReport(records=[],snapshotCount=0) {
   const groups=new Map();
-  for(const r of records){for(const key of ['All V2 paper entries','Setup: '+r.setup,'Stage: '+r.stage,'DTE: '+(r.dte??'unknown'),'Delta: '+(Number.isFinite(r.delta)?(Math.floor(Math.abs(r.delta)*10)/10).toFixed(1):'unknown'),'Volume score: '+(r.volume??'unknown')]){
+  for(const r of records){for(const key of ['All V2 paper entries','Setup: '+r.setup,'Stage: '+r.stage,'DTE: '+(r.dte??'unknown'),'Delta: '+(Number.isFinite(r.delta)?(Math.floor(Math.abs(r.delta)*10)/10).toFixed(1):'unknown'),'Volume score: '+(r.volume??'unknown'),'Trade score: '+(Number.isFinite(r.score)?Math.floor(r.score/10)*10:'unknown')]){
     const a=groups.get(key)||[];a.push(r);groups.set(key,a);
   }}
-  return {snapshotCount,paperCount:records.length,reports:[...groups].map(([label,rows])=>{const v=rows.filter(r=>Number.isFinite(r.p30));const v60=rows.filter(r=>Number.isFinite(r.p60));return {label,status:v.length?('30m n='+v.length+', win '+Math.round(100*v.filter(r=>r.p30>0).length/v.length)+'%, avg $'+(v.reduce((s,r)=>s+r.p30,0)/v.length).toFixed(2)+'; 60m n='+v60.length):'Collecting executable quote outcomes'};}).concat([{label:'Coverage',status:'Bid-side observed outcomes, per contract; gaps stay missing. EOD and expiry require archived quotes.'}])};
+  return {snapshotCount,paperCount:records.length,reports:[...groups].map(([label,rows])=>{const v=rows.filter(r=>Number.isFinite(r.p30));const v60=rows.filter(r=>Number.isFinite(r.p60));const metrics=[['30m','p30'],['60m','p60'],['near close','eod'],['expiry near close','expiry']].map(([name,key])=>{const obs=rows.filter(r=>Number.isFinite(r[key]));return obs.length?name+' n='+obs.length+', win '+Math.round(100*obs.filter(r=>r[key]>0).length/obs.length)+'%, avg }).concat([{label:'Coverage',status:'Bid-side observed outcomes per contract; gaps stay missing. Near-close samples are not official settlement. Excursions are observed on entry day only.'}])};
+}
++(obs.reduce((sum,r)=>sum+r[key],0)/obs.length).toFixed(2):null;}).filter(Boolean);const observed=rows.filter(r=>Number.isFinite(r.worst)&&Number.isFinite(r.best));if(observed.length)metrics.push('avg adverse }).concat([{label:'Coverage',status:'Bid-side observed outcomes, per contract; gaps stay missing. EOD and expiry require archived quotes.'}])};
+}
++(observed.reduce((sum,r)=>sum+r.worst,0)/observed.length).toFixed(2)+', favorable }).concat([{label:'Coverage',status:'Bid-side observed outcomes, per contract; gaps stay missing. EOD and expiry require archived quotes.'}])};
+}
++(observed.reduce((sum,r)=>sum+r.best,0)/observed.length).toFixed(2));return {label,status:metrics.join('; ')||'Collecting executable quote outcomes'};}).concat([{label:'Coverage',status:'Bid-side observed outcomes, per contract; gaps stay missing. EOD and expiry require archived quotes.'}])};
 }
