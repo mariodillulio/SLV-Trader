@@ -1,10 +1,12 @@
 {
   "name": "silver-slv-trading-terminal",
-  "version": "1.0.0",
+  "version": "2.1.0",
   "private": true,
   "type": "module",
   "scripts": {
     "start": "node local_app/server.mjs",
-    "dev": "node local_app/server.mjs"
+    "dev": "node local_app/server.mjs",
+    "test": "node local_app/entry-timing.test.mjs && node local_app/entry-context.test.mjs",
+    "replay": "node local_app/replay.mjs"
   }
 }

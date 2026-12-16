@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Silver / SLV Play Finder</title>
+  <title>Silver / SLV Play Finder V2</title>
   <style>
     :root {
       color-scheme: dark;
@@ -229,7 +229,7 @@
 <body>
   <header>
     <div>
-      <h1>Silver / SLV Play Finder</h1>
+      <h1>Silver / SLV Play Finder <span id="engineVersion">V2</span></h1>
       <div class="topline">
         <span class="pill"><span class="dot" id="liveDot"></span><span id="liveStatus">Offline</span></span>
         <span class="pill" id="marketStatus">Market -</span>
@@ -338,6 +338,7 @@
           <div class="progress-row"><span>Timing</span><span class="bar" id="entryTimingBar"><span></span></span><strong id="entryTiming">-</strong></div>
           <div class="kv" id="bestContractKv" style="margin-top:8px"></div>
           <div class="sub" id="bestContractReason">Waiting for option-chain recommendation.</div>
+          <h3 class="micro-heading">V2 Entry Context</h3><div class="kv" id="entryContextKv"></div>
         </article>
         <article class="card trade-plan-card">
           <h2>2. Plan Assumptions</h2>
@@ -889,7 +890,7 @@
       const timingLabel = rec.entryTiming?.label || '-';
       setText('bestContractSetup', rec.setupName || '-');
       setText('bestContractLabel', option.label || '-');
-      document.getElementById('bestContractDecision').innerHTML = decisionPill(rec.finalDecision || '-');
+      document.getElementById('bestContractDecision').innerHTML = decisionPill(rec.finalDecision === 'BUY' && rec.stage === 'STARTER' ? 'STARTER' : rec.finalDecision || '-');
       setText('contractQuality', `${qualityLabel} ${scoreText(qualityScore)}/100`);
       setText('entryTiming', `${timingLabel} ${scoreText(timingScore)}/100`);
       setBar('contractQualityBar', qualityScore, qualityScore >= 75 ? 'green' : qualityScore >= 60 ? 'yellow' : 'red');
@@ -909,6 +910,22 @@
         ['Stop', money(rec.stop ?? option.stopPremium)]
       ]);
       setText('bestContractReason', rec.reason || 'Waiting for option-chain recommendation.');
+      const c = state.raw?.calculated || {};
+      setText('engineVersion', 'V'+(c.algorithmVersion || '2'));
+      const macro = c.macro || {}, event = c.economicEvent || {}, vol = rec.volatilityContext || {};
+      renderPairs('entryContextKv', [
+        ['Macro backdrop', macro.bias || 'unknown'],
+        ...(macro.rows || []).map(row => [row.name+' ('+row.symbol+')', row.change === null ? 'Unavailable' : num(row.price)+' | '+row.direction+' '+pct(row.change)]),
+        ['Calendar', event.calendarStatus || 'Unknown'],
+        ['Event filter', (event.blocked ? 'WAIT — ' : '')+(event.reason || '-')],
+        ['Next covered event', event.next ? new Date(event.next.time).toLocaleString()+' '+event.next.title : 'Not available'],
+        ['IV regime', vol.regime || 'Unknown'],
+        ['IV change', vol.change == null ? 'Collecting history' : (vol.change*100).toFixed(1)+' vol points'],
+        ['5-point IV crush stress', vol.crush == null ? 'Unavailable' : pct(vol.crush)],
+        ['Entry stage', rec.finalDecision === 'BUY' ? (rec.stage || 'CONFIRMED') : 'WAIT'],
+        ['Planned risk fraction', rec.finalDecision === 'BUY' ? pct(rec.sizeFraction) : '0%'],
+        ['Confirmation / add watch', c.addWatch || 'No eligible starter']
+      ]);
     }
 
     function planningContractsValue(useFallback = true) {
@@ -1422,7 +1439,7 @@
 
     function renderBacktest(state) {
       const report = state.raw?.calculated?.backtestReport || {};
-      document.getElementById('backtest').innerHTML = `<div class="sub">Snapshots collected: ${report.snapshotCount || 0}</div>` + (report.reports || []).map(row => `<div class="progress-row"><span>${esc(row.label)}</span><span class="bar"><span style="width:15%"></span></span><strong>${esc(row.status)}</strong></div>`).join('');
+      document.getElementById('backtest').innerHTML = `<div class="sub">Snapshots collected: ${report.snapshotCount || 0} | V2 paper entries: ${report.paperCount || 0}. Observed quotes only; not a historical backtest.</div>` + (report.reports || []).map(row => `<div class="progress-row"><span>${esc(row.label)}</span><span class="bar"><span style="width:15%"></span></span><strong>${esc(row.status)}</strong></div>`).join('');
     }
 
     function renderDiagnostics(state) {
