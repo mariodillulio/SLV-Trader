@@ -871,7 +871,7 @@ function validateSilverPrice(rawSilver, slvPrice, config = {}) {
   const max = numberOrNull(config.expectedSilverMax) ?? numberOrNull(process.env.EXPECTED_SILVER_MAX) ?? 75;
   const result = {
     price,
-    valid: Boolean(rawSilver?.valid) && price !== null,
+    valid: false,
     status: 'Silver feed invalid',
     reason: rawSilver?.reason || 'No silver quote',
     source: rawSilver?.source || 'MetalPriceAPI',
@@ -2203,11 +2203,11 @@ function contractTargetLevels(option = {}, ctx = {}, direction = 'bullish') {
   const vwapValue = numberOrNull(ctx.vwap?.value);
   const bull = numberOrNull(ctx.triggers?.bullTrigger) ?? current;
   const bear = numberOrNull(ctx.triggers?.bearTrigger) ?? current;
-  const strike = numberOrNull(option.strike) ?? current;
+  const bounce = ctx.setup?.id === 'vwapBounce';
   if (direction === 'bearish') {
     const stopSLV = round2(Math.min((vwapValue ?? bull) + 0.15, bull));
-    const trim1SLV = round2(Math.min(strike - 1, bear - atrValue * 0.75));
-    const trim2SLV = round2(Math.min(strike - 2, bear - atrValue * 1.25));
+    const trim1SLV = round2(bear - atrValue * 0.75);
+    const trim2SLV = round2(bear - atrValue * 1.25);
     const expectedMoveNeeded = round2(Math.max(0, current - bear));
     return {
       stopSLV,
@@ -2218,16 +2218,17 @@ function contractTargetLevels(option = {}, ctx = {}, direction = 'bullish') {
       avoidCondition: `Avoid bearish entry above VWAP or if SLV reclaims ${moneyText(stopSLV)}.`
     };
   }
-  const stopSLV = round2(Math.max((vwapValue ?? bear) - 0.15, bear));
-  const trim1SLV = round2(Math.max(strike + 1, bull + atrValue * 0.75));
-  const trim2SLV = round2(Math.max(strike + 2, bull + atrValue * 1.25));
-  const expectedMoveNeeded = round2(Math.max(0, bull - current));
+  const level = bounce ? (vwapValue ?? bull) : bull;
+  const stopSLV = bounce ? round2(level - Math.max(0.10, atrValue * 0.15)) : round2(Math.max((vwapValue ?? bear) - 0.15, bear));
+  const trim1SLV = round2(level + atrValue * 0.75);
+  const trim2SLV = round2(level + atrValue * 1.25);
+  const expectedMoveNeeded = round2(Math.max(0, level - current));
   return {
     stopSLV,
     trim1SLV,
     trim2SLV,
     expectedMoveNeeded,
-    entryCondition: `Only buy if SLV reclaims ${moneyText(bull)} and holds above VWAP with volume.`,
+    entryCondition: bounce ? `Wait for a higher low and two completed closes above VWAP near ${moneyText(level)} with spot silver confirmation.` : `Only buy if SLV clears ${moneyText(bull)} and holds above VWAP with volume.`,
     avoidCondition: `Do not buy below VWAP or under ${moneyText(stopSLV)}.`
   };
 }
@@ -3297,6 +3298,7 @@ function makeSignalSnapshot(c = {}) {
   const option = c.selectedOption || {};
   return {
     timestamp: new Date().toISOString(),
+    algorithmVersion: 'silver-entry-v2',
     slvPrice: c.market?.slv?.price ?? null,
     silverPrice: c.silver?.valid ? c.silver.price : null,
     vwap: c.vwap?.value ?? null,
@@ -3307,6 +3309,7 @@ function makeSignalSnapshot(c = {}) {
     activeSetup: c.activeSetup ?? null,
     recommendedContract: c.contractRecommendation?.recommended?.label ?? null,
     contractDecision: c.contractRecommendation?.finalDecision ?? null,
+    recommendedSymbol: c.contractRecommendation?.recommended?.streamerSymbol ?? null,
     recommendedBid: c.contractRecommendation?.recommended?.bid ?? null,
     recommendedAsk: c.contractRecommendation?.recommended?.ask ?? null,
     entryTimingReason: c.contractRecommendation?.entryTiming?.reason ?? null,
@@ -4133,7 +4136,7 @@ function marketStatus(date = new Date()) {
   const minute = Number(parts.find(p => p.type === 'minute').value);
   const minutes = hour * 60 + minute;
   if (minutes < 570) return 'PREMARKET';
-  if (minutes <= 960) return 'OPEN';
+  if (minutes < 960) return 'OPEN';
   return 'CLOSED';
 }
 
