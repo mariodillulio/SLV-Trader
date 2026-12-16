@@ -5,6 +5,7 @@ import { existsSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { fetchMetalPriceSilver, invalidSilver } from '../providers/metalPriceProvider.js';
+import { entryEvidence, contractGate } from './entry-timing.mjs';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const root = path.resolve(__dirname, '..');
@@ -37,11 +38,13 @@ const live = {
     error: null
   },
   symbols: {},
+  silverSamples: [],
   session: {
     slvVwapDollars: 0,
     slvVwapShares: 0,
     slvOpeningRangeHigh: null,
-    slvOpeningRangeLow: null
+    slvOpeningRangeLow: null,
+    date: null, firstMinute: null, bars: []
   },
   dxlink: null,
   keepalive: null
@@ -695,8 +698,13 @@ function calculate(input, state = {}) {
   const strategyScores = calculateAllStrategies(strategyContext);
   const positionManagement = strategyScores.positionManagement?.management || buildInactivePositionManagement(strategyContext);
   const bestSetup = selectBestActiveSetup(strategyScores, strategyContext);
-  const signal = generateActionFromBestSetup(bestSetup, strategyContext);
+  let signal = generateActionFromBestSetup(bestSetup, strategyContext);
   const contractRecommendation = calculateContractRecommendation({ ...strategyContext, strategyScores, bestSetup, signal });
+  if (signal.action.startsWith('ENTER') && contractRecommendation.finalDecision !== 'BUY') {
+    signal = { ...signal, action: 'WAIT', reason: contractRecommendation.reason, confidencePercent: Math.min(signal.confidencePercent, 59) };
+    bestSetup.action = 'WAIT';
+    bestSetup.reason = signal.reason;
+  }
   const why = generateStrategyWhyList(bestSetup, strategyContext);
   const bullishCallScore = Math.round(Math.max(strategyScores.bullishCallMomentum.score, strategyScores.vwapBounce.score));
   const bearishPutScore = Math.round(Math.max(strategyScores.bearishPutSpread.score, strategyScores.bearishBreakdown.score));
@@ -795,7 +803,7 @@ function calculateMarketState(input, state = {}) {
     low: numberOrNull(slv.low) ?? numberOrNull(input.dayLow),
     volume: numberOrNull(slv.volume) ?? numberOrNull(input.slvVolume),
     averageVolume: numberOrNull(input.avgSlvVolume),
-    vwap: Number.isFinite(live.session.slvVwapShares) && live.session.slvVwapShares > 0
+    vwap: live.session.date === entrySessionDate() && Number.isFinite(live.session.slvVwapShares) && live.session.slvVwapShares > 0
       ? round2(live.session.slvVwapDollars / live.session.slvVwapShares)
       : numberOrNull(input.vwap),
     change: slvChange,
@@ -888,6 +896,7 @@ function validateSilverPrice(rawSilver, slvPrice, config = {}) {
     result.reason = 'Silver below 40 while SLV is above 45';
     return result;
   }
+  if (!rawSilver?.valid) return result;
   result.valid = true;
   result.status = 'Silver valid';
   result.reason = rawSilver?.reason || 'Validated inside expected range';
@@ -920,8 +929,9 @@ function calculateImpliedSLV(silverValidation, ratio) {
 
 function calculateOpeningRange(input, state = {}) {
   const minutes = easternMinutes();
-  const high = numberOrNull(input.openingRangeHigh) ?? live.session.slvOpeningRangeHigh ?? numberOrNull(input.dayHigh);
-  const low = numberOrNull(input.openingRangeLow) ?? live.session.slvOpeningRangeLow ?? numberOrNull(input.dayLow);
+  const sessionToday = live.session.date === entrySessionDate();
+  const high = sessionToday ? live.session.slvOpeningRangeHigh : null;
+  const low = sessionToday ? live.session.slvOpeningRangeLow : null;
   return {
     high,
     low,
@@ -930,7 +940,7 @@ function calculateOpeningRange(input, state = {}) {
 }
 
 function calculateVWAP(input, state = {}, market = {}) {
-  if (Number.isFinite(live.session.slvVwapShares) && live.session.slvVwapShares > 0) {
+  if (live.session.date === entrySessionDate() && Number.isFinite(live.session.slvVwapShares) && live.session.slvVwapShares > 0) {
     return { value: round2(live.session.slvVwapDollars / live.session.slvVwapShares), status: 'live estimated from ticks' };
   }
   const manual = numberOrNull(input.vwap);
@@ -1099,7 +1109,8 @@ function calculateBullishCallMomentumScore(ctx) {
   const aboveOrHigh = slv !== null && openingRange.high !== null && slv > openingRange.high;
   const volumeOk = volumeScore >= 6;
   const volumeStrong = volumeScore >= 7;
-  const silverSupport = silverValidation.valid && (market.silver.changePct ?? 0) >= 0;
+  const silverMove = recentSilverMove(silverValidation);
+  const silverSupport = silverMove !== null && silverMove > 0;
   const delta = Math.abs(numberOrNull(selectedOption?.delta) ?? 0);
   const spread = numberOrNull(selectedOption?.spreadPct);
   if (aboveBull) score += 20; else score -= 6;
@@ -1110,7 +1121,7 @@ function calculateBullishCallMomentumScore(ctx) {
   if (silverSupport) score += 10;
   if (silverValidation.valid && tracking === 'SLV lagging') score += 5;
   if (!silverValidation.valid) score -= 10;
-  if (silverValidation.valid && (market.silver.changePct ?? 0) < 0) score -= 8;
+  if (silverMove !== null && silverMove < 0) score -= 8;
   if (optionsLiquidityScore >= 7) score += 10; else if (optionsLiquidityScore <= 4) score -= 6;
   if (delta >= 0.35 && delta <= 0.65) score += 5;
   if (spread !== null && spread < 0.12) score += 5;
@@ -1154,7 +1165,8 @@ function calculateVWAPBounceScore(ctx) {
   const reclaimedVwap = aboveVwap && prev !== null && prev <= vwap.value;
   const insideNeutralRising = slv !== null && slv >= triggers.bearTrigger && slv <= triggers.bullTrigger && rising;
   const orLowHeld = slv !== null && openingRange.low !== null && slv > openingRange.low;
-  const silverStable = silverValidation.valid && (market.silver.changePct ?? 0) > -0.003;
+  const silverMove = recentSilverMove(silverValidation);
+  const silverStable = silverMove !== null && silverMove > 0;
   const callLiquidity = selectedOption?.type !== 'P' && optionsLiquidityScore >= 5;
   if (aboveVwap) score += 15;
   if (nearVwap) score += 10;
@@ -1201,7 +1213,8 @@ function calculateBearishPutSpreadScore(ctx) {
   const belowVwap = slv !== null && vwap.value !== null && slv < vwap.value;
   const belowPrior = slv !== null && market.slv.priorClose !== null && slv < market.slv.priorClose;
   const belowOrLow = slv !== null && openingRange.low !== null && slv < openingRange.low;
-  const silverWeak = silverValidation.valid && (market.silver.changePct ?? 0) < 0;
+  const silverMove = recentSilverMove(silverValidation);
+  const silverWeak = silverMove !== null && silverMove < 0;
   const spread = numberOrNull(selectedOption?.spreadPct);
   const putDelta = selectedOption?.type === 'P' ? Math.abs(numberOrNull(selectedOption.delta) ?? 0) : 0;
   if (belowBear) score += 20; else score -= 5;
@@ -1210,7 +1223,7 @@ function calculateBearishPutSpreadScore(ctx) {
   if (belowOrLow) score += 5;
   if (volumeScore >= 7) score += 10; else if (volumeScore <= 3) score -= 10;
   if (silverWeak) score += 10;
-  if (silverValidation.valid && tracking === 'SLV leading' && (market.silver.changePct ?? 0) <= 0) score += 5;
+  if (silverWeak && tracking === 'SLV leading') score += 5;
   if (!silverValidation.valid) score -= 6;
   if (silverValidation.valid && (market.silver.changePct ?? 0) > 0.004) score -= 8;
   if (optionsLiquidityScore >= 7) score += 10; else if (optionsLiquidityScore <= 4) score -= 6;
@@ -1251,7 +1264,8 @@ function calculateBearishBreakdownScore(ctx) {
   const lowerLows = history.length >= 3 && history.at(-1) < Math.min(...history.slice(0, -1));
   const belowBear = slv !== null && slv < triggers.bearTrigger;
   const belowVwap = slv !== null && vwap.value !== null && slv < vwap.value;
-  const silverBreaks = silverValidation.valid && (market.silver.changePct ?? 0) <= -0.004;
+  const silverMove = recentSilverMove(silverValidation);
+  const silverBreaks = silverMove !== null && silverMove <= -0.0002;
   const putBidRising = selectedOption?.type === 'P' && selectedOption?.bidTrend === 'rising';
   if (belowBear && volumeScore >= 6) score += 20;
   if (belowVwap) score += 10;
@@ -2055,9 +2069,10 @@ function scoreContractCandidate(option = {}, ctx = {}) {
   const trim2Probability = probabilityTouchForContractTarget(ctx, normalized, levels.trim2SLV, ctx.chainAverageIv);
   const stopValue = estimateOptionAtTarget(normalized, levels.stopSLV, current, 0);
   const trim2Value = estimateOptionAtTarget(normalized, levels.trim2SLV, current, 0);
-  const entry = mid ?? ask ?? bid ?? 0;
-  const riskPerContract = Math.max(0.01, entry - stopValue, entry * 0.35);
-  const rewardPerContract = Math.max(0, trim2Value - entry);
+  const entry = ask ?? mid ?? bid ?? 0;
+  const exitAllowance = bid !== null && ask !== null ? Math.max(0, (ask - bid) / 2) : 0;
+  const riskPerContract = Math.max(0.01, entry - Math.max(0, stopValue - exitAllowance), entry * 0.35);
+  const rewardPerContract = Math.max(0, trim2Value - exitAllowance - entry);
   const rr = rewardPerContract / riskPerContract;
   const thetaDrag = mid ? (theta !== null ? Math.abs(theta) / mid : null) : null;
   const expectedMove = contractExpectedMove(ctx.market, normalized, ctx.atr, ctx.chainAverageIv);
@@ -2218,47 +2233,17 @@ function contractTargetLevels(option = {}, ctx = {}, direction = 'bullish') {
 }
 
 function calculateEntryTimingScore(ctx, recommended, setup = {}, direction = 'bullish') {
-  let score = 50;
-  const slv = numberOrNull(ctx.market?.slv?.price);
-  const bull = numberOrNull(ctx.triggers?.bullTrigger);
-  const bear = numberOrNull(ctx.triggers?.bearTrigger);
-  const vwap = numberOrNull(ctx.vwap?.value);
-  const orHigh = numberOrNull(ctx.openingRange?.high);
-  const orLow = numberOrNull(ctx.openingRange?.low);
-  const volumeScore = numberOrNull(ctx.volumeScore) ?? 0;
-  const spreadPct = numberOrNull(recommended?.spreadPct);
-  const bullish = direction !== 'bearish';
-  const insideChop = slv !== null && bear !== null && bull !== null && slv >= bear && slv <= bull;
-
-  if (bullish) {
-    if (slv !== null && bull !== null && slv > bull) score += 15;
-    if (slv !== null && vwap !== null && slv > vwap) score += 10;
-    if (slv !== null && orHigh !== null && slv > orHigh) score += 8;
-    if (slv !== null && vwap !== null && slv < vwap) score -= 15;
-  } else {
-    if (slv !== null && bear !== null && slv < bear) score += 15;
-    if (slv !== null && vwap !== null && slv < vwap) score += 10;
-    if (slv !== null && orLow !== null && slv < orLow) score += 8;
-    if (slv !== null && vwap !== null && slv > vwap) score -= 15;
-  }
-
-  if (insideChop) score -= 10;
-  if (volumeScore >= 7) score += 10;
-  else if (volumeScore <= 3) score -= 10;
-
-  const silverChange = numberOrNull(ctx.market?.silver?.changePct);
-  if (!ctx.silverValidation?.valid) score -= 10;
-  else if (silverChange !== null && (bullish ? silverChange >= 0 : silverChange <= 0)) score += 8;
-  else if (silverChange !== null) score -= 10;
-
-  if (spreadPct !== null && spreadPct > 0.20) score -= 10;
-
-  const value = Math.round(clamp(score, 0, 100));
-  return {
-    score: value,
-    label: value >= 75 ? 'ENTER' : value >= 60 ? 'WAIT' : 'AVOID',
-    reason: entryTimingReason(value, ctx, direction)
-  };
+  const session = live.session;
+  return entryEvidence({
+    now: Date.now(), marketStatus: ctx.market.marketStatus, connected: live.connected,
+    tradeAt: live.symbols.SLV?.tradeAt, silver: ctx.silverValidation,
+    silverSamples: live.silverSamples, bars: session.bars || [],
+    price: ctx.market.slv.price, vwap: ctx.vwap.value, atr: ctx.atr.value,
+    vwapReady: session.date === entrySessionDate() && session.firstMinute !== null
+      && session.firstMinute <= 575 && session.slvVwapShares > 0,
+    volumeScore: ctx.volumeScore, bull: ctx.triggers.bullTrigger, bear: ctx.triggers.bearTrigger,
+    setupId: setup.id
+  });
 }
 
 function entryTimingReason(score, ctx, direction) {
@@ -2274,11 +2259,11 @@ function entryTimingReason(score, ctx, direction) {
 function finalContractDecision(recommended, entryTiming, setup = {}, ctx = {}) {
   if (ctx.bestSetup?.id === 'positionManagement' && ['TRIM', 'EXIT'].includes(ctx.signal?.action)) return ctx.signal.action;
   if (ctx.dataQuality?.status === 'BAD') return 'AVOID';
-  if (!recommended) return 'AVOID';
-  if (recommended.meetsMinimumStandards === false) return 'AVOID';
-  if ((recommended.contractScore ?? 0) < 60 || (entryTiming.score ?? 0) < 60) return 'AVOID';
-  if ((recommended.contractScore ?? 0) >= 75 && (entryTiming.score ?? 0) >= 75) return 'BUY';
-  return 'WAIT';
+  return contractGate({
+    now: Date.now(), quote: recommended ? optionLiveQuote(recommended) : null,
+    recommended, timing: entryTiming, action: ctx.signal?.action,
+    positionActive: ctx.bestSetup?.id === 'positionManagement'
+  }).decision;
 }
 
 function contractRecommendationReason(recommended, entryTiming, finalDecision, setup = {}, ctx = {}) {
@@ -2286,6 +2271,8 @@ function contractRecommendationReason(recommended, entryTiming, finalDecision, s
   if (ctx.dataQuality?.status === 'BAD') return `Avoid fresh entry: ${ctx.dataQuality.reason}`;
   if (finalDecision === 'BUY') return `${recommended.label} is the strongest contract and entry timing is confirmed.`;
   if (finalDecision === 'TRIM' || finalDecision === 'EXIT') return `${finalDecision} is coming from existing-position management; the best new-contract read is ${recommended.label}.`;
+  const blocked = contractGate({now: Date.now(), quote: optionLiveQuote(recommended), recommended, timing: entryTiming, action: ctx.signal?.action, positionActive: ctx.bestSetup?.id === 'positionManagement'});
+  if (blocked.decision !== 'BUY') return blocked.reason;
   if ((recommended.contractScore ?? 0) >= 75 && (entryTiming.score ?? 0) < 75) {
     return `${recommended.label} is acceptable, but entry timing is only ${entryTiming.score}/100. ${entryTiming.reason}`;
   }
@@ -2768,7 +2755,7 @@ function calculateDataQuality({ market, selectedOption, silverValidation, option
   const optionAge = selectedOption?.updatedAt ? (now - Date.parse(selectedOption.updatedAt)) / 1000 : Infinity;
   const open = market.marketStatus === 'OPEN';
   const slvLive = Number.isFinite(market.slv.price) && (!open || slvAge <= 180);
-  const optionsLive = selectedOption && (optionsLiquidityScore > 0 || !open || optionAge <= 180);
+  const optionsLive = selectedOption && (!open || (optionAge >= 0 && optionAge <= 180));
   const badReasons = [];
   const warningReasons = [];
   if (open && !live.connected) badReasons.push('DXLink live feed is offline');
@@ -3125,7 +3112,8 @@ function optionPrimaryLiveSymbol(option = {}) {
 }
 
 function recentSlvPrices(state) {
-  return (state.log || []).slice(-10).map(row => numberOrNull(row.slvPrice)).filter(Number.isFinite);
+  if (live.session.date !== entrySessionDate()) return [];
+  return (live.session.bars || []).filter(bar => bar.minute < Math.floor(Date.now()/60000)).slice(-10).map(bar => bar.close).filter(Number.isFinite);
 }
 
 function quoteMidLast(quote = {}) {
@@ -3215,6 +3203,18 @@ async function refreshExternalSilverIfNeeded(config = {}, force = false, slvPric
     updatedAt: silver.timestamp,
     nextRefreshAt: now + ttlMs
   };
+  const time = Date.parse(silver.timestamp || '');
+  if (silver.valid && Number.isFinite(time) && time <= now + 5000 && now - time <= 120000) {
+    if (!live.silverSamples.some(row => row.time === time)) live.silverSamples.push({time,price:silver.price});
+    live.silverSamples = live.silverSamples.filter(row => row.time >= now - 300000).sort((a,b) => a.time-b.time).slice(-40);
+  }
+}
+
+function recentSilverMove(silver) {
+  const time = Date.parse(silver?.timestamp || '');
+  if (!silver?.valid || !Number.isFinite(time) || Date.now() - time > 120000) return null;
+  const base = live.silverSamples.find(row => row.time <= time - 15000 && row.time >= time - 300000 && row.price > 0);
+  return base ? silver.price / base.price - 1 : null;
 }
 
 function marketDataSources(state) {
@@ -3263,6 +3263,8 @@ function recordSignalSnapshotIfNeeded(state, calculated) {
   const elapsed = Date.now() - (Number.isFinite(lastTime) ? lastTime : 0);
   const changed = !last
     || last.action !== snapshot.action
+    || last.contractDecision !== snapshot.contractDecision
+    || last.recommendedContract !== snapshot.recommendedContract
     || last.selectedContract !== snapshot.selectedContract
     || Math.abs((numberOrNull(last.tradeScore) ?? 0) - (numberOrNull(snapshot.tradeScore) ?? 0)) >= 5
     || elapsed >= 5 * 60 * 1000;
@@ -3305,6 +3307,9 @@ function makeSignalSnapshot(c = {}) {
     activeSetup: c.activeSetup ?? null,
     recommendedContract: c.contractRecommendation?.recommended?.label ?? null,
     contractDecision: c.contractRecommendation?.finalDecision ?? null,
+    recommendedBid: c.contractRecommendation?.recommended?.bid ?? null,
+    recommendedAsk: c.contractRecommendation?.recommended?.ask ?? null,
+    entryTimingReason: c.contractRecommendation?.entryTiming?.reason ?? null,
     contractScore: c.contractRecommendation?.contractQuality?.score ?? null,
     entryTimingScore: c.contractRecommendation?.entryTiming?.score ?? null,
     bullishCallScore: c.bullishCallScore ?? null,
@@ -3958,12 +3963,15 @@ function applyDxRow(row) {
   if (!symbol) return;
   const quote = live.symbols[symbol] || {};
   if (type === 'Trade') {
+    if (numberOrNull(row[2]) > 0) quote.tradeAt = new Date().toISOString();
     quote.last = numberOrNull(row[2]) ?? quote.last;
     quote.lastSize = numberOrNull(row[3]) ?? quote.lastSize;
     quote.volume = numberOrNull(row[4]) ?? quote.volume;
-    updateLiveSession(symbol, quote.last, quote.lastSize);
+    if (numberOrNull(row[2]) > 0) updateLiveSession(symbol, numberOrNull(row[2]), numberOrNull(row[3]));
   }
   if (type === 'Quote') {
+    const bid = numberOrNull(row[2]), ask = numberOrNull(row[3]);
+    quote.quoteAt = bid !== null && ask !== null && bid > 0 && ask >= bid ? new Date().toISOString() : null;
     quote.bid = numberOrNull(row[2]) ?? quote.bid;
     quote.ask = numberOrNull(row[3]) ?? quote.ask;
     quote.bidSize = numberOrNull(row[4]) ?? quote.bidSize;
@@ -4023,15 +4031,34 @@ function applyLiveQuotesToInputs(state) {
   }
 }
 
+function entrySessionDate(date = new Date()) {
+  return new Intl.DateTimeFormat('en-CA', { timeZone:'America/New_York', year:'numeric', month:'2-digit', day:'2-digit' }).format(date);
+}
+
 function updateLiveSession(symbol, price, size) {
-  if (symbol !== 'SLV' || !Number.isFinite(price)) return;
-  const shares = Number.isFinite(size) && size > 0 ? size : 1;
-  live.session.slvVwapDollars += price * shares;
-  live.session.slvVwapShares += shares;
+  if (symbol !== 'SLV' || !Number.isFinite(price) || price <= 0 || marketStatus() !== 'OPEN') return;
   const minutes = easternMinutes();
-  if (minutes >= 570 && minutes <= 585) {
-    live.session.slvOpeningRangeHigh = live.session.slvOpeningRangeHigh === null ? price : Math.max(live.session.slvOpeningRangeHigh, price);
-    live.session.slvOpeningRangeLow = live.session.slvOpeningRangeLow === null ? price : Math.min(live.session.slvOpeningRangeLow, price);
+  if (minutes < 570 || minutes >= 960) return;
+  const date = entrySessionDate();
+  if (live.session.date !== date) {
+    live.session = {date, firstMinute:minutes, bars:[], slvVwapDollars:0, slvVwapShares:0, slvOpeningRangeHigh:null, slvOpeningRangeLow:null};
+  }
+  const session = live.session;
+  if (Number.isFinite(size) && size > 0) {
+    session.slvVwapDollars += price * size;
+    session.slvVwapShares += size;
+  }
+  const minute = Math.floor(Date.now() / 60000);
+  const bar = session.bars.at(-1);
+  if (bar?.minute === minute) {
+    bar.close = price; bar.high = Math.max(bar.high,price); bar.low = Math.min(bar.low,price);
+  } else {
+    session.bars.push({minute,open:price,high:price,low:price,close:price});
+    session.bars = session.bars.slice(-30);
+  }
+  if (minutes < 585) {
+    session.slvOpeningRangeHigh = session.slvOpeningRangeHigh === null ? price : Math.max(session.slvOpeningRangeHigh, price);
+    session.slvOpeningRangeLow = session.slvOpeningRangeLow === null ? price : Math.min(session.slvOpeningRangeLow, price);
   }
 }
 
