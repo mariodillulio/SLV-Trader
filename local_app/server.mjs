@@ -1557,10 +1557,14 @@ function buildPositionManagement(ctx = {}) {
   const spreadWide = spreadPct !== null && spreadPct > 0.25;
   const dataBad = ctx.dataQuality?.status === 'BAD';
   const thesisValid = confirmsVwap && activeSetupScore >= 60 && !breaksTrigger;
-  const addOk = bullish
+  const addEvidence = calculateEntryTimingScore(ctx,null,{id:bullish?'bullishCallMomentum':'bearishBreakdown'},direction);
+  const pq=optionLiveQuote(position);
+  const addQuoteOk=isFresh(pq.quoteAt,Date.now(),45)&&pq.bid>0&&pq.ask>=pq.bid&&(pq.ask-pq.bid)/((pq.ask+pq.bid)/2)<=0.12;
+  const rawAddOk = bullish
     ? activeSetupScore >= 85 && (ctx.tradeScore?.value ?? 0) >= 85 && slv !== null && bull !== null && slv > bull && ctx.volumeScore >= 7 && !(returnPct !== null && returnPct <= -0.20)
     : activeSetupScore >= 85 && (ctx.tradeScore?.value ?? 0) >= 85 && slv !== null && bear !== null && slv < bear && ctx.volumeScore >= 7 && !(returnPct !== null && returnPct <= -0.20);
 
+  const addOk = rawAddOk && addEvidence.label==='ENTER' && addQuoteOk && returnPct!==null && returnPct>=0 && dte>=2 && !ivContext(position,live.ivHistory[position.streamerSymbol]||[]).blocked;
   let signal = 'WAIT';
   const triggers = [];
   if (dataBad) {
@@ -2106,8 +2110,8 @@ function scoreContractCandidate(option = {}, ctx = {}) {
   const dte = numberOrNull(normalized.dte);
   const trim1Probability = probabilityTouchForContractTarget(ctx, normalized, levels.trim1SLV, ctx.chainAverageIv);
   const trim2Probability = probabilityTouchForContractTarget(ctx, normalized, levels.trim2SLV, ctx.chainAverageIv);
-  const stopValue = estimateOptionAtTarget(normalized, levels.stopSLV, current, 0);
-  const trim2Value = estimateOptionAtTarget(normalized, levels.trim2SLV, current, 0);
+  const stopValue = estimateOptionAtTarget(normalized, levels.stopSLV, current, 0.25, -2);
+  const trim2Value = estimateOptionAtTarget(normalized, levels.trim2SLV, current, 0.25, -2);
   const entry = ask ?? mid ?? bid ?? 0;
   const exitAllowance = bid !== null && ask !== null ? Math.max(0, (ask - bid) / 2) : 0;
   const riskPerContract = Math.max(0.01, entry - Math.max(0, stopValue - exitAllowance), entry * 0.35);
@@ -2200,8 +2204,8 @@ function scoreContractCandidate(option = {}, ctx = {}) {
     trim1SLV: levels.trim1SLV,
     trim2SLV: levels.trim2SLV,
     stopSLV: levels.stopSLV,
-    trim1Premium: estimateOptionAtTarget(normalized, levels.trim1SLV, current, 0),
-    trim2Premium: estimateOptionAtTarget(normalized, levels.trim2SLV, current, 0),
+    trim1Premium: estimateOptionAtTarget(normalized, levels.trim1SLV, current, 0.25, -2),
+    trim2Premium: estimateOptionAtTarget(normalized, levels.trim2SLV, current, 0.25, -2),
     stopPremium: round2(stopValue),
     expectedMove,
     expectedMoveNeeded: levels.expectedMoveNeeded,
@@ -2793,8 +2797,9 @@ function generateWhyList(ctx) {
 
 function calculateDataQuality({ market, selectedOption, silverValidation, optionsLiquidityScore }) {
   const now = Date.now();
-  const slvAge = live.symbols.SLV?.updatedAt ? (now - Date.parse(live.symbols.SLV.updatedAt)) / 1000 : Infinity;
-  const optionAge = selectedOption?.updatedAt ? (now - Date.parse(selectedOption.updatedAt)) / 1000 : Infinity;
+  const slvAge = live.symbols.SLV?.tradeAt ? (now - Date.parse(live.symbols.SLV.tradeAt)) / 1000 : Infinity;
+  const oq = selectedOption ? optionLiveQuote(selectedOption) : {};
+  const optionAge = oq.quoteAt ? (now - Date.parse(oq.quoteAt)) / 1000 : Infinity;
   const open = market.marketStatus === 'OPEN';
   const slvLive = Number.isFinite(market.slv.price) && (!open || slvAge <= 180);
   const optionsLive = selectedOption && (!open || (optionAge >= 0 && optionAge <= 180));
