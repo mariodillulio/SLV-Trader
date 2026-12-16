@@ -23,7 +23,7 @@ assert(starterEvidence({...starter,macro:{bias:'unknown'}})===null,'starter requ
 assert(starterEvidence({...starter,event:{blocked:true}})===null,'starter news block');
 assert(starterEvidence({...starter,price:60.7})===null,'starter no chase');
 const records=[];const symbol='.SLV261218C60';
-paperTick(records,{symbol,ask:1,allowed:true,stage:'STARTER',setup:'test',expiration:'2026-12-18'}, {},now,1);
+paperTick(records,{symbol,ask:1,allowed:true,stage:'STARTER',setup:'test',expiration:'2026-12-18'}, {[symbol]:{bid:.99,ask:1,quoteAt:ts}},now,1);
 const later=now+30*60000;
 paperTick(records,null,{[symbol]:{bid:1.3,ask:1.32,quoteAt:new Date(later).toISOString()}},later,1);
 assert(Math.abs(records[0].p30-29)<1e-8,'ask-to-bid paper P/L');

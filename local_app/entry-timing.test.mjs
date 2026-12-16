@@ -127,7 +127,7 @@ const gate = {
     "ask": 1.05
   },
   "recommended": {
-    "meetsMinimumStandards": true,
+    "meetsMinimumStandards": true, "type":"C", "dte":3, "greeksAt":sample.tradeAt,
     "contractScore": 90,
     "rr": 2
   },
@@ -186,7 +186,7 @@ const gcases = [
     "poor rr",
     {
       "recommended": {
-        "meetsMinimumStandards": true,
+        "meetsMinimumStandards": true, "type":"C", "dte":3, "greeksAt":sample.tradeAt,
         "contractScore": 90,
         "rr": 1
       }
@@ -195,4 +195,14 @@ const gcases = [
   ]
 ];
 for (const [name,over,want] of gcases) assert.equal(contractGate({...gate,...over}).decision,want,name);
-console.log('14 entry-timing checks passed');
+for (const over of [
+  {volumeScore:NaN}, {setupId:'unknown'}, {silverSamples:[{time:sample.now-120000,price:65}]},
+  {silverSamples:[...sample.silverSamples,{time:sample.now-15000,price:65.12}]},
+  {setupId:'bullishCallMomentum',price:60.06,bars:sample.bars.map((b,i)=>({...b,close:[59.98,60.15,60.10][i]}))},
+  {setupId:'bullishCallMomentum',bull:59.9,bars:sample.bars.map((b,i)=>i===1?{...b,close:59.98}:b)}
+]) assert.equal(entryEvidence({...sample,...over}).label,'WAIT');
+for(const change of [{contractScore:NaN},{greeksAt:null},{greeksAt:'2026-12-15T15:02:59Z'},{dte:1},{type:'P'},{rr:1.4999},{firstTrimNet:-1}]) {
+  assert.notEqual(contractGate({...gate,recommended:{...gate.recommended,...change}}).decision,'BUY');
+}
+assert.equal(contractGate({...gate,action:'ENTER PUT SPREAD'}).decision,'WAIT');
+console.log('Entry timing, reversal and executable contract checks passed');

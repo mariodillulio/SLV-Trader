@@ -18,9 +18,9 @@ else
   exit 1
 fi
 
-echo "Starting Silver / SLV Play Finder V2.1..."
+echo "Starting SLV Command Center Astra V2.2.0..."
 echo "Using Node: $NODE_BIN"
-"$NODE_BIN" --check local_app/server.mjs && "$NODE_BIN" local_app/entry-timing.test.mjs && "$NODE_BIN" local_app/entry-context.test.mjs || { echo "V2 checks failed. Server not started."; read -r -p "Press Enter to close this window..."; exit 1; }
+"$NODE_BIN" --check local_app/server.mjs && "$NODE_BIN" --test local_app/*.test.mjs || { echo "V2 checks failed. Server not started."; read -r -p "Press Enter to close this window..."; exit 1; }
 echo "Open this URL after the server starts:"
 echo "http://127.0.0.1:$APP_PORT"
 echo "Log file: $PWD/$LOG_FILE"

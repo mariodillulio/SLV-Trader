@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Silver / SLV Play Finder V2</title>
+  <title>SLV Command Center · Astra 2.2</title>
   <style>
     :root {
       color-scheme: dark;
@@ -224,12 +224,16 @@
       .action-label { font-size: 44px; }
       .timeline-row { grid-template-columns: 1fr 1fr; }
     }
+    .paper-result { margin-top: 10px; padding: 10px 0; border-top: 1px solid var(--line); line-height: 1.55; font-size: 13px; overflow-wrap:anywhere; }
+    .paper-result strong { display:block; margin-bottom: 3px; }
+    #backtest .sub { line-height: 1.55; }
+    #backtest { max-height: 540px; overflow: auto; }
   </style>
 </head>
 <body>
   <header>
     <div>
-      <h1>Silver / SLV Play Finder <span id="engineVersion">V2</span></h1>
+      <h1>SLV Command Center · Astra <span id="engineVersion">V2</span></h1>
       <div class="topline">
         <span class="pill"><span class="dot" id="liveDot"></span><span id="liveStatus">Offline</span></span>
         <span class="pill" id="marketStatus">Market -</span>
@@ -251,7 +255,7 @@
   <main class="cockpit">
     <section class="desk-primary">
       <article class="card map-card">
-        <h2>Trade Plan Map</h2>
+        <h2 id="planMapTitle">Selected Plan</h2>
         <div class="battle-gauge">
           <span class="marker" id="bearMarker"></span>
           <span class="marker current" id="currentMarker"></span>
@@ -273,7 +277,7 @@
       <article class="card command-card">
         <h2>Suggested Trade</h2>
         <div id="action" class="action-label neutral">WAIT</div>
-        <div class="progress-row"><span>Confidence</span><span class="bar" id="confidenceBar"><span></span></span><strong id="confidence">-</strong></div>
+        <div class="progress-row"><span title="Rule score out of 100. Win rates are measured separately in the Journal.">Signal score</span><span class="bar" id="confidenceBar"><span></span></span><strong id="confidence">-</strong></div>
         <div class="metric-grid">
           <div class="metric"><span>Active Setup</span><strong id="activeSetup">-</strong></div>
           <div class="metric"><span>Bullish Call</span><strong id="bullishCall">-</strong></div>
@@ -350,7 +354,7 @@
             <button id="updateSizeBtn">Apply Size</button>
           </div>
           <div class="assumption-banner" id="planningAssumptionStatus">Waiting for planning assumptions.</div>
-          <h3 class="micro-heading">Levels / Risk</h3>
+          <h3 class="micro-heading">Selected contract · Breakout scenario</h3>
           <div class="kv" id="tradePlan"></div>
           <div class="planning-actions">
             <button id="trackPositionBtn">Track Paper Plan</button>
@@ -374,7 +378,8 @@
           <div id="scoreBreakdown"></div>
         </article>
         <article class="card compact odds-card">
-          <h2>5. Target Odds</h2>
+          <h2>5. Estimated Touch by Expiry</h2>
+          <p class="sub">This model assumes constant IV and zero net carry. It estimates whether SLV touches each level at any time, even after crossing a stop. Trade win rates are tracked separately.</p>
           <div id="oddsBars"></div>
         </article>
         <article class="card compact planning-read-card">
@@ -407,7 +412,7 @@
           <div class="field"><label>Expiration</label><select id="expirationSelect"></select></div>
           <div class="field"><label>Call / Put</label><select id="typeSelect"><option value="C">Calls</option><option value="P">Puts</option></select></div>
           <div class="field"><label>Strike</label><select id="strikeSelect"></select></div>
-          <div class="field"><label>Entry override - planning only</label><input id="entryOverrideInput" type="number" step="any" placeholder="blank = live mid"><div class="field-help" id="entryOverrideStatus">Blank uses the selected option's live mid.</div></div>
+          <div class="field"><label>Entry override - planning only</label><input id="entryOverrideInput" type="number" step="any" placeholder="blank = quoted mid"><div class="field-help" id="entryOverrideStatus">Blank uses the selected option's quoted mid.</div></div>
           <button id="refreshChainBtn" title="Reload the SLV option chain from Tastytrade.">Refresh Chain</button>
           <button id="autoAtmBtn" title="Choose the strike closest to current SLV for the selected expiration/type.">Auto ATM</button>
           <button id="autoBestBtn" title="Pick the highest-ranked planning contract from the Best Contracts table.">Best Trade</button>
@@ -416,7 +421,7 @@
         </div>
         <div class="selector-guide">
           <div class="guide-item"><strong>Contract picker</strong><span>Expiration, Call/Put, and Strike choose the planning contract. This does not place an order.</span></div>
-          <div class="guide-item"><strong>Entry override</strong><span>Optional fill price for modeling risk/reward and P/L. Leave blank to use the live option mid.</span></div>
+          <div class="guide-item"><strong>Entry override</strong><span>Optional fill price for modeling risk/reward and P/L. Leave blank to use the quoted option mid.</span></div>
           <div class="guide-item"><strong>Auto buttons</strong><span>Auto ATM picks the nearest strike. Best Trade selects the highest-ranked contract from the table.</span></div>
           <div class="guide-item"><strong>Save Plan</strong><span>Saves the override and size for projections. Live position management still uses Tastytrade position data.</span></div>
         </div>
@@ -446,7 +451,7 @@
       <div class="details-body">
         <div class="row-2" style="grid-template-columns: 1.1fr .9fr;">
           <article class="card compact"><h2>Trade Timeline</h2><div class="timeline" id="timeline"></div></article>
-          <article class="card compact"><h2>Backtesting Foundation</h2><div id="backtest"></div></article>
+          <article class="card compact"><h2>Paper results</h2><div id="backtest"></div></article>
         </div>
       </div>
     </details>
@@ -464,6 +469,7 @@
           <div class="field"><label>Option symbol override</label><input id="optionSymbolInput" type="text"></div>
           <div class="field"><label>Expected silver min</label><input id="silverMinInput" type="number" step="any"></div>
           <div class="field"><label>Expected silver max</label><input id="silverMaxInput" type="number" step="any"></div>
+          <div class="field"><label for="feeInput">Round-trip fee per contract ($)</label><input id="feeInput" type="number" step="0.01" min="0"></div>
           <button id="saveSettingsBtn">Save Settings</button>
         </div>
       </div>
@@ -512,11 +518,13 @@
     bind('startLiveBtn', () => runAction('startLiveBtn', '/api/live/start', {}, 'Live updates started'));
     bind('stopLiveBtn', () => runAction('stopLiveBtn', '/api/live/stop', {}, 'Live updates stopped'));
     bind('alertsBtn', toggleAlerts);
-    bind('journalBtn', () => {
-      document.querySelector('details[open]')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
-      toast('Journal and timeline are open below the chart.', 'success');
-    });
-    bind('settingsBtn', () => document.getElementById('settingsDetails').open = true);
+    function openPanel(id) {
+      const panel = document.getElementById(id);
+      panel.open = true;
+      panel.scrollIntoView({ behavior:'smooth', block:'start' });
+    }
+    bind('journalBtn', () => openPanel('timelineDetails'));
+    bind('settingsBtn', () => openPanel('settingsDetails'));
     bind('diagnosticsBtn', () => {
       const details = document.getElementById('diagnosticsDetails');
       details.open = !details.open;
@@ -592,6 +600,7 @@
     }
 
     function setTradeState(payload, meta = {}) {
+      if (Date.parse(TradeState.raw?.timestamp) > Date.parse(payload.timestamp)) return;
       const c = payload.calculated || {};
       const market = c.market || {};
       const selected = c.selectedOption || {};
@@ -656,7 +665,7 @@
         dte: selected.dte,
         liquidityScore: c.optionsLiquidityScore,
         contractSize: payload.inputs?.contracts || 1,
-        entryPrice: payload.inputs?.optionEntryOverride || payload.inputs?.optionEntry || selected.mid
+        entryPrice: payload.inputs?.optionEntryOverride || selected.mid
       };
       TradeState.signals = {
         actionSignal: c.action,
@@ -751,12 +760,13 @@
       const position = pm.position || {};
       const positionMode = Boolean(pm.active);
       const action = positionMode ? pm.signal : s.actionSignal;
-      const displayAction = String(suggestedTradeAction(action, positionMode) || 'WAIT');
+      const starter = !positionMode && s.contractRecommendation?.finalDecision==='BUY' && s.contractRecommendation?.stage==='STARTER';
+      const displayAction = starter ? 'CALL STARTER · 25%' : String(suggestedTradeAction(action, positionMode) || 'WAIT');
       const managementPlan = positionMode ? commandManagementPlan(state, pm) : null;
       const actionEl = document.getElementById('action');
       actionEl.textContent = displayAction || 'WAIT';
       actionEl.className = `action-label ${actionClass(action)} ${displayAction.includes('TAKE PROFITS') ? 'take-profit-label' : ''}`.trim();
-      setText('confidence', pctWhole(s.confidencePercent));
+      setText('confidence', scoreText(s.confidencePercent)+'/100');
       setBar('confidenceBar', s.confidencePercent, s.confidencePercent >= 70 ? 'green' : s.confidencePercent >= 45 ? 'yellow' : 'red');
       setText('activeSetup', positionMode ? managementPlan.positionLabel : s.activeSetup || '-');
       setText('bullishCall', positionMode ? managementPlan.quantityLabel : scoreText(s.bullishCallScore));
@@ -774,8 +784,11 @@
       setText('silverPrice', m.silverValid ? money(m.silver) : 'Invalid');
       setText('silverMeta', m.silverValid
         ? `${m.silverSource} | ${pct(m.silverChangePct)} | Validation passed`
-        : `Silver feed invalid | Using SLV-only calculations`);
+        : 'Fresh silver required for entries');
       setText('slvPrice', money(m.slv));
+      const at = Date.parse(state.raw.calculated?.market?.slv?.timestamp || '');
+      const stale = !(state.raw.live?.connected && at<=Date.now()+5000 && Date.now()-at<=45000);
+      if (stale && !missing(m.slv)) setText('slvPrice',money(m.slv)+' · cached');
       setText('slvMeta', `${pct(m.slvChangePct)} | Bid/Ask ${money(m.slvBid)} / ${money(m.slvAsk)}`);
       const trackingDiff = m.slv !== null && m.impliedSLV !== null ? m.slv - m.impliedSLV : null;
       renderPairs('marketKv', [
@@ -784,6 +797,8 @@
         ['Silver timestamp', m.silverTimestamp ? new Date(m.silverTimestamp).toLocaleTimeString() : '-'],
         ['VWAP', money(state.levels.vwap)],
         ['Volume pace', pct(state.volume.timeAdjustedPace)],
+        ['Volume comparison', state.raw?.calculated?.volumeSource || '-'],
+        ['Range source', state.raw?.calculated?.atr?.status || '-'],
         ['Tracking', trackingInterpretation(m.tracking, trackingDiff)],
         ['Implied SLV', money(m.impliedSLV)],
         ['SLV volume', whole(state.volume.currentVolume)]
@@ -811,6 +826,7 @@
     }
 
     function renderTradeMap(state) {
+      setText('planMapTitle', `Breakout plan · ${contractLabel(state)}`);
       const rows = state.signals.tradeMap || [];
       const map = document.getElementById('tradeMap');
       if (!map) return;
@@ -834,11 +850,11 @@
         <div class="map-current-read">
           <span>Current SLV</span>
           <strong>${money(current.value)}</strong>
-          <em>Risk: ${below ? `${esc(below.label)} ${money(below.value)}` : '-'} | Upside: ${above ? `${esc(above.label)} ${money(above.value)}` : '-'}</em>
+          <em>Below · ${below ? `${esc(below.label)} ${money(below.value)}` : '-'} | Above · ${above ? `${esc(above.label)} ${money(above.value)}` : '-'}</em>
         </div>
         <div class="trade-rail">
-          <span class="map-end-label left">Risk</span>
-          <span class="map-end-label right">Upside</span>
+          <span class="map-end-label left">Lower</span>
+          <span class="map-end-label right">Higher</span>
           ${plotted.map(row => `<span class="level-line ${esc(row.type || '')}" style="left:${row.left}%; --lane:${row.lane || 0}"><span class="line-text ${esc(row.edge)}"><b>${shortLevelLabel(row.label)}</b><small>${money(row.value)}</small></span></span>`).join('')}
         </div>
       `;
@@ -863,6 +879,12 @@
       const signal = pm.signal || m.recommendation || 'HOLD';
       setText('mcMode', position.label || m.selected || position.symbol || 'Active position');
       document.getElementById('mcSignal').innerHTML = badge(signal);
+      if (signal === 'VERIFY') {
+        setText('mcPnl', 'Unverified');
+        renderPairs('mcKv', [['Last known quantity', position.quantity ?? m.positionSize ?? '-']]);
+        setText('mcReason', pm.reason || 'Confirm position and quotes with your broker. Existing risk limits still apply.');
+        return;
+      }
       setText('mcPnl', `${money(position.pnl ?? m.livePnl)} ${pct(position.returnPct ?? m.liveReturnPct)}`);
       renderPairs('mcKv', [
         ['Contracts', position.quantity ?? m.positionSize ?? '-'],
@@ -897,13 +919,17 @@
       setBar('entryTimingBar', timingScore, timingScore >= 75 ? 'green' : timingScore >= 60 ? 'yellow' : 'red');
       renderPairs('bestContractKv', [
         ['Expiration', expirationLabel(option.expiration, option.dte)],
-        ['Strike / Type', `${money(option.strike)} ${option.typeLabel || (option.type === 'P' ? 'Put' : 'Call')}`],
+        ['Strike / Type', `${money(option.strike)} ${option.typeLabel || (option.type === 'P' ? 'Put' : option.type==='C' ? 'Call' : '-')}`],
         ['Bid / Ask', `${money(option.bid)} / ${money(option.ask)}`],
         ['Mid / Spread', `${money(option.mid)} / ${pct(option.spreadPct)}`],
         ['Delta / Gamma', `${num(option.delta)} / ${num(option.gamma)}`],
         ['Theta / IV', `${money(option.theta)} / ${pct(option.iv)}`],
         ['Volume / OI', `${whole(option.volume)} / ${whole(option.openInterest)}`],
         ['Liquidity', `${num(option.liquidityScore)}/10`],
+        ['Net reward / risk to trim 2', option.firstTrimNet == null ? '-' : option.rr.toFixed(2)+'×'],
+        ['Model P/L at trim 1 · 1 contract', money(option.firstTrimNet)],
+        ['Model P/L at stop · 1 contract', money(option.stopNet)],
+        ['SLV stop / trim 1 / trim 2', [option.stopSLV,option.trim1SLV,option.trim2SLV].map(money).join(' / ')],
         ['Risk score', `${scoreText(option.riskScore)}/100`],
         ['Move needed', money(rec.expectedMoveNeeded ?? option.expectedMoveNeeded)],
         ['Trim 1 / 2', `${money(rec.trim1 ?? option.trim1Premium)} / ${money(rec.trim2 ?? option.trim2Premium)}`],
@@ -919,6 +945,7 @@
         ['Calendar', event.calendarStatus || 'Unknown'],
         ['Event filter', (event.blocked ? 'WAIT — ' : '')+(event.reason || '-')],
         ['Next covered event', event.next ? new Date(event.next.time).toLocaleString()+' '+event.next.title : 'Not available'],
+        ['VWAP session', c.sessionReadiness || 'Waiting for SLV'],
         ['IV regime', vol.regime || 'Unknown'],
         ['IV change', vol.change == null ? 'Collecting history' : (vol.change*100).toFixed(1)+' vol points'],
         ['5-point IV crush stress', vol.crush == null ? 'Unavailable' : pct(vol.crush)],
@@ -957,36 +984,27 @@
       const overrideValue = rawOverride === '' || rawOverride === null || rawOverride === undefined ? null : Number(rawOverride);
       const overrideActive = Number.isFinite(overrideValue) && overrideValue > 0;
       const liveMid = numberOrNullClient(state.option?.mid);
-      const fallbackEntry = numberOrNullClient(state.option?.entryPrice);
       return {
-        entry: overrideActive ? overrideValue : (liveMid ?? fallbackEntry),
+        entry: overrideActive ? overrideValue : liveMid > 0 ? liveMid : null,
         overrideActive,
         liveMid
       };
     }
 
     function projectionRowForTarget(state, target) {
-      const rows = state.signals.optionProjection?.projection || [];
-      const numericTarget = Number(target);
-      if (!rows.length || !Number.isFinite(numericTarget)) return null;
-      return rows.reduce((best, row) => !best || Math.abs(Number(row.slv) - numericTarget) < Math.abs(Number(best.slv) - numericTarget) ? row : best, null);
+      return state.signals.optionProjection?.projection?.find(row => row.slv === target);
     }
 
     function planningPnlAt(state, target) {
       const row = projectionRowForTarget(state, target);
       const info = planningEntryInfo(state);
       const size = planningSizeContext(state);
-      if (!row || info.entry === null) return null;
+      if (!Number.isFinite(row?.todayMid) || info.entry === null) return null;
       return (Number(row.todayMid) - info.entry) * size.contracts * 100;
     }
 
     function targetOddsPct(state, target) {
-      const numericTarget = Number(target);
-      const row = (state.signals.targetOdds || []).reduce((best, item) => {
-        if (!Number.isFinite(Number(item.target)) || !Number.isFinite(numericTarget)) return best;
-        return !best || Math.abs(Number(item.target) - numericTarget) < Math.abs(Number(best.target) - numericTarget) ? item : best;
-      }, null);
-      return row?.probability ?? null;
+      return state.signals.targetOdds?.find(row => row.target === target)?.probability ?? null;
     }
 
     function renderPlanningAssumptions(state) {
@@ -995,12 +1013,13 @@
       const info = planningEntryInfo(state);
       const contract = contractLabel(state);
       const debit = info.entry === null ? null : info.entry * contracts * 100;
-      const source = info.overrideActive ? 'entry override' : 'live mid';
+      const source = info.overrideActive ? 'entry override' : 'quoted mid';
       const overrideHelp = info.overrideActive
-        ? 'Clear Entry override and Save Plan to return to live mid.'
-        : 'Blank Entry override keeps projections tied to the live option mid.';
+        ? 'Clear Entry override and Save Plan to return to the quoted mid.'
+        : 'Estimates use midpoints before fees and spread costs.';
       const saveHint = size.dirty ? ' Apply Size to save this contract count.' : '';
-      setText('planningAssumptionStatus', `Planning ${contracts} ${contracts === 1 ? 'contract' : 'contracts'} of ${contract} at ${money(info.entry)} (${source}). Modeled debit/risk: ${money(debit)}.${saveHint} ${overrideHelp}`);
+      const dataNote = state.signals.optionProjection?.inputsCurrent ? '' : 'Price or Greeks may be stale. ';
+      setText('planningAssumptionStatus', `${dataNote}Planning ${contracts} ${contracts === 1 ? 'contract' : 'contracts'} of ${contract} at ${money(info.entry)} (${source}). The modeled debit is ${money(debit)}.${saveHint} ${overrideHelp}`);
     }
 
     function renderTradePlan(state) {
@@ -1011,10 +1030,10 @@
       const trim1Pnl = planningPnlAt(state, p.trim1SLV);
       const trim2Pnl = planningPnlAt(state, p.trim2SLV);
       const runnerPnl = planningPnlAt(state, p.runnerSLV);
-      const rr = maxRisk && trim2Pnl !== null ? trim2Pnl / maxRisk : p.rr;
+      const rr = maxRisk && trim2Pnl !== null ? trim2Pnl / maxRisk : null;
       renderPairs('tradePlan', [
-        ['Required SLV entry', tradeEntryText(state)],
-        ['Modeled option entry', `${money(info.entry)} ${info.overrideActive ? 'override' : 'live mid'}`],
+        ['SLV breakout condition', tradeEntryText(state)],
+        ['Modeled option entry', `${money(info.entry)} ${info.overrideActive ? 'override' : 'quoted mid'}`],
         ['Stop / invalidation', money(p.stopSLV)],
         ['Take profit SLV 1 / 2', `${money(p.trim1SLV)} / ${money(p.trim2SLV)}`],
         ['Runner SLV', money(p.runnerSLV)],
@@ -1022,12 +1041,11 @@
         ['P/L at Trim 1 / 2', `${money(trim1Pnl)} / ${money(trim2Pnl)}`],
         ['P/L at Runner', money(runnerPnl)],
         ['Reward @ Trim 2', money(trim2Pnl)],
-        ['R/R', numberText(rr)]
+        ['Trim 2 P/L ÷ full debit', numberText(rr)]
       ]);
     }
 
     function renderMission(state) {
-      const projection = state.signals.optionProjection || {};
       const p = state.signals.tradePlan || {};
       const info = planningEntryInfo(state);
       const size = planningSizeContext(state);
@@ -1035,23 +1053,25 @@
       const modeledValue = liveMid === null ? null : liveMid * size.contracts * 100;
       const debit = info.entry === null ? null : info.entry * size.contracts * 100;
       const modeledPnl = modeledValue === null || debit === null ? null : modeledValue - debit;
-      const modeledReturn = debit ? modeledPnl / debit : null;
+      const modeledReturn = debit && modeledPnl !== null ? modeledPnl / debit : null;
+      const strike = numberOrNullClient(state.option.selectedStrike);
+      const breakeven = strike !== null && info.entry !== null ? strike + (state.option.selectedType === 'P' ? -info.entry : info.entry) : null;
       setText('missionSelected', contractLabel(state) || state.option.displaySymbol || state.option.selectedContractSymbol || '-');
       setText('missionRecommendation', planningRecommendation(state));
       setText('missionPnl', `${money(modeledPnl)} ${pct(modeledReturn)}`);
       renderPairs('missionKv', [
         ['Contracts', size.contracts],
         ['Modeled entry', money(info.entry)],
-        ['Live mid', money(liveMid)],
+        ['Quoted mid', money(liveMid)],
         ['Value / debit', `${money(modeledValue)} / ${money(debit)}`],
-        ['Breakeven', money(projection.breakeven)],
+        ['Expiry breakeven', money(breakeven)],
         ['Delta / Gamma', `${num(state.option.delta)} / ${num(state.option.gamma)}`],
         ['Theta / IV', `${money(state.option.theta)} / ${pct(state.option.iv)}`],
-        ['ITM odds', pct(targetOddsPct(state, state.option.selectedStrike))],
-        ['Trim 1 / 2 odds', `${pct(targetOddsPct(state, p.trim1SLV))} / ${pct(targetOddsPct(state, p.trim2SLV))}`],
-        ['Runner odds', pct(targetOddsPct(state, p.runnerSLV))]
+        ['Estimated ITM at expiry', pct(p.probabilityItm)],
+        ['Estimated trim 1 / 2 touch', `${pct(targetOddsPct(state, p.trim1SLV))} / ${pct(targetOddsPct(state, p.trim2SLV))}`],
+        ['Estimated runner touch', pct(targetOddsPct(state, p.runnerSLV))]
       ]);
-      setText('missionReason', `${planningReason(state)} Current Model compares live mid against the modeled entry. It is not account P/L.`);
+      setText('missionReason', `${planningReason(state)} The model compares the quoted mid against your planning entry before spread costs and fees.`);
     }
 
     function renderTradeScore(state) {
@@ -1066,28 +1086,13 @@
     }
 
     function renderPlanningRead(state) {
-      const rec = state.signals.contractRecommendation || {};
-      const option = rec.recommended || {};
-      const selected = contractLabel(state) || option.label || state.option.displaySymbol || state.option.selectedContractSymbol;
-      const decision = rec.finalDecision || planningRecommendation(state) || 'WAIT';
-      const qualityScore = rec.contractQuality?.score ?? option.contractScore;
-      const timingScore = rec.entryTiming?.score;
-      const mid = state.option.mid ?? option.mid;
-      if (!selected || selected === '-') {
-        setText('planningBrain', 'Select an expiration/strike or use Best Trade to build a future setup read.');
-        return;
-      }
-      const setup = rec.setupName || state.signals.activeSetup || 'Selected setup';
-      const entry = tradeEntryText(state);
+      const option = state.option || {};
       const stats = [
-        Number.isFinite(Number(mid)) ? `mid ${money(mid)}` : null,
-        Number.isFinite(Number(state.option.delta ?? option.delta)) ? `delta ${num(state.option.delta ?? option.delta)}` : null,
-        Number.isFinite(Number(state.option.iv ?? option.iv)) ? `IV ${pct(state.option.iv ?? option.iv)}` : null,
-        Number.isFinite(Number(qualityScore)) ? `quality ${scoreText(qualityScore)}/100` : null,
-        Number.isFinite(Number(timingScore)) ? `timing ${scoreText(timingScore)}/100` : null
+        !missing(option.mid) ? `mid ${money(option.mid)}` : null,
+        !missing(option.delta) ? `delta ${num(option.delta)}` : null,
+        !missing(option.iv) ? `IV ${pct(option.iv)}` : null
       ].filter(Boolean).join(', ');
-      const reason = rec.reason || planningReason(state) || 'Waiting for cleaner setup confirmation.';
-      setText('planningBrain', `Future setup read: ${selected} is the planning contract for ${setup}. Current stance: ${decision}. ${stats ? `Contract stats: ${stats}. ` : ''}Entry logic: ${entry}. ${reason}`);
+      setText('planningBrain', `${contractLabel(state)} · ${planningRecommendation(state)}. ${stats ? stats + '. ' : ''}${planningReason(state)}`);
     }
 
     function renderWhy(state) {
@@ -1133,7 +1138,7 @@
       const rows = [
         ['Bull Momentum', scores.bullishCallMomentum?.score],
         ['VWAP Bounce', scores.vwapBounce?.score],
-        ['Bear Put Spread', scores.bearishPutSpread?.score],
+        ['Put Momentum', scores.bearishPutSpread?.score],
         ['Bear Breakdown', scores.bearishBreakdown?.score],
         ['No Trade', scores.noTrade?.score],
         ['Position', scores.positionManagement?.score]
@@ -1147,7 +1152,7 @@
       document.getElementById('oddsBars').innerHTML = (state.signals.targetOdds || []).slice(0, 9).map(row => {
         const pctValue = Math.round((Number(row.probability) || 0) * 100);
         return `<div class="progress-row"><span>${money(row.target)}</span><span class="bar ${pctValue >= 70 ? 'green' : pctValue >= 35 ? 'yellow' : 'red'}"><span style="width:${pctValue}%"></span></span><strong>${pctValue}%</strong></div>`;
-      }).join('') || '<div class="sub">Waiting for target odds.</div>';
+      }).join('') || '<div class="sub">Touch estimates require current SLV, option IV and at least one day to expiry.</div>';
     }
 
     function renderWatchlist(state) {
@@ -1182,9 +1187,13 @@
       strikeSelect.value = selectedStrike ?? '';
       syncInputValue('entryOverrideInput', state.raw?.inputs?.optionEntryOverride || '');
       renderEntryOverrideStatus(state);
-      document.getElementById('optionSymbolInput').value = state.raw?.inputs?.optionSymbol || '';
-      document.getElementById('silverMinInput').value = state.raw?.config?.expectedSilverMin ?? 45;
-      document.getElementById('silverMaxInput').value = state.raw?.config?.expectedSilverMax ?? 75;
+      for (const [id,value] of [['optionSymbolInput',state.raw?.inputs?.optionSymbol || ''],
+          ['silverMinInput',state.raw?.config?.expectedSilverMin ?? 45],['silverMaxInput',state.raw?.config?.expectedSilverMax ?? 75],
+          ['feeInput',state.raw?.config?.paperRoundTripFee ?? 1]]) {
+        const input = document.getElementById(id);
+        if (!input.dataset.edited) syncInputValue(id,value);
+        input.oninput = () => input.dataset.edited = 'yes';
+      }
       suppressSelectorEvents = false;
       renderStrikeTable(state);
       if (pending?.staged && !selectedMatchesPending) {
@@ -1218,9 +1227,9 @@
       const typed = input.value.trim();
       const liveMid = state.option?.mid;
       if (typed !== '') {
-        status.textContent = `Override active after Save Plan: model entry at ${money(Number(typed))}. Clear it and Save Plan to return to live mid.`;
+        status.textContent = `Override active after Save Plan: model entry at ${money(Number(typed))}. Clear it and Save Plan to return to the quoted mid.`;
       } else {
-        status.textContent = `Blank uses live mid ${money(liveMid)} for projections. Current Tastytrade positions still use actual account cost basis.`;
+        status.textContent = `Blank uses the quoted mid ${money(liveMid)} for projections. Current Tastytrade positions still use actual account cost basis.`;
       }
     }
 
@@ -1247,7 +1256,7 @@
       if (!table) return;
       const rec = state.signals.contractRecommendation || {};
       const rows = rec.bestContracts?.length ? rec.bestContracts : rec.comparison || [];
-      table.innerHTML = `<thead><tr><th>Rank</th><th>Expiration</th><th>DTE</th><th>Strike</th><th>Type</th><th>Mid</th><th>Delta</th><th>Spread</th><th>Theta/day</th><th>Trim 1 odds</th><th>Score</th><th>Decision</th></tr></thead><tbody>${rows.map((row, index) => `<tr class="${row.rank === 1 || row.contractDecision === 'BEST' ? 'best' : ''}" data-symbol="${esc(row.streamerSymbol || row.symbol || '')}"><td>#${esc(row.rank || index + 1)}</td><td>${esc(shortDate(row.expiration))}</td><td>${esc(row.dte ?? '-')}</td><td>${money(row.strike)}</td><td>${esc(row.typeLabel || (row.type === 'P' ? 'Put' : 'Call'))}</td><td>${money(row.mid)}</td><td>${num(row.delta)}</td><td>${pct(row.spreadPct)}</td><td>${pct(thetaPct(row))}</td><td>${pct(row.trim1Probability)}</td><td>${scoreText(row.contractScore)}</td><td>${decisionPill(row.contractDecision)}</td></tr>`).join('') || '<tr><td colspan="12">No contracts meet minimum trade standards yet. Check live quotes/Greeks or refresh the chain.</td></tr>'}</tbody>`;
+      table.innerHTML = `<thead><tr><th>Rank</th><th>Expiration</th><th>DTE</th><th>Strike</th><th>Type</th><th>Mid</th><th>Delta</th><th>Spread</th><th>Theta/day</th><th>Est. trim 1 touch</th><th>Score</th><th>Decision</th></tr></thead><tbody>${rows.map((row, index) => `<tr class="${row.rank === 1 || row.contractDecision === 'BEST' ? 'best' : ''}" data-symbol="${esc(row.streamerSymbol || row.symbol || '')}"><td>#${esc(row.rank || index + 1)}</td><td>${esc(shortDate(row.expiration))}</td><td>${esc(row.dte ?? '-')}</td><td>${money(row.strike)}</td><td>${esc(row.typeLabel || (row.type === 'P' ? 'Put' : 'Call'))}</td><td>${money(row.mid)}</td><td>${num(row.delta)}</td><td>${pct(row.spreadPct)}</td><td>${pct(thetaPct(row))}</td><td>${pct(row.trim1Probability)}</td><td>${scoreText(row.contractScore)}</td><td>${decisionPill(row.contractDecision)}</td></tr>`).join('') || '<tr><td colspan="12">No contracts meet minimum trade standards yet. Check live quotes/Greeks or refresh the chain.</td></tr>'}</tbody>`;
       table.querySelectorAll('tr[data-symbol]').forEach(row => {
         if (row.dataset.symbol) row.onclick = () => selectOption(row.dataset.symbol, row.children[3]?.textContent || 'contract', optionRowBySymbol(row.dataset.symbol));
       });
@@ -1258,13 +1267,15 @@
       const info = planningEntryInfo(state);
       const size = planningSizeContext(state);
       const contracts = size.contracts;
-      setText('projectionScope', `Projection uses ${contracts} ${contracts === 1 ? 'contract' : 'contracts'} at ${money(info.entry)} ${info.overrideActive ? 'entry override' : 'live mid'}. This is a planning model, not live account P/L.`);
+      setText('projectionScope', rows.length
+        ? `${contractLabel(state)} · ${contracts} ${contracts === 1 ? 'contract' : 'contracts'} at ${money(info.entry)} ${info.overrideActive ? 'entry override' : 'quoted mid'}. Delta and gamma estimates assume unchanged IV and exclude fees and spread costs. Zones describe hypothetical SLV levels only.`
+        : 'Scenarios require an unexpired contract with a mid, delta, gamma and a valid SLV price.');
       const cost = info.entry === null ? null : info.entry * contracts * 100;
-      document.getElementById('projectionTable').innerHTML = `<thead><tr><th>Scenario</th><th>Today</th><th>Tomorrow</th><th>Value</th><th>P/L</th><th>Return</th><th>Action</th><th>Notes</th></tr></thead><tbody>${rows.map(row => {
+      document.getElementById('projectionTable').innerHTML = `<thead><tr><th>Scenario</th><th>Today</th><th>+1 day</th><th>Value</th><th>P/L</th><th>Return</th><th>Plan zone</th><th>Notes</th></tr></thead><tbody>${rows.map(row => {
         const todayMid = numberOrNullClient(row.todayMid);
         const positionValue = todayMid === null ? null : todayMid * contracts * 100;
         const pnl = cost === null || positionValue === null ? null : positionValue - cost;
-        const returnPct = cost ? pnl / cost : null;
+        const returnPct = cost && pnl !== null ? pnl / cost : null;
         return `<tr><td>If SLV reaches ${money(row.slv)}</td><td>${money(row.todayMid)}</td><td>${money(row.tomorrowMid)}</td><td>${money(positionValue)}</td><td>${money(pnl)}</td><td>${pct(returnPct)}</td><td>${badge(row.action || 'WAIT')}</td><td>${esc(row.notes || '')}</td></tr>`;
       }).join('')}</tbody>`;
     }
@@ -1300,13 +1311,11 @@
 
     function positionRowMatchesManagement(row = {}, pm = {}, rows = []) {
       if (!pm.active) return false;
-      const activeRows = rows.filter(item => Math.abs(Number(item.quantity) || 0) > 0);
-      if (activeRows.length === 1) return row === activeRows[0];
       const position = pm.position || {};
       const rowKeys = positionKeys(row);
       const managedKeys = positionKeys(position);
       if (rowKeys.some(key => managedKeys.includes(key))) return true;
-      return row.expiration && position.expiration
+      return !!row.expiration && row.expiration === position.expiration && (!row.underlying || row.underlying==='SLV')
         && row.type === position.type
         && Number(row.strike) === Number(position.strike);
     }
@@ -1341,12 +1350,27 @@
       return action || 'WAIT';
     }
 
+    function positionStopText(pm, levels) {
+      const bearish = pm.direction ? pm.direction === 'bearish' : pm.position?.type === 'P';
+      const slv = `SLV at or ${bearish ? 'above' : 'below'} ${money(levels.stopSLV)}`;
+      return pm.position?.isOption === false || pm.position?.quantity < 0 || missing(levels.exitBelowOption)
+        ? slv : `${slv} or option mid at or below ${money(levels.exitBelowOption)}`;
+    }
+
     function commandManagementPlan(state, pm = {}) {
       const m = state.signals.mission || {};
       const position = pm.position || {};
       const levels = pm.levels || m.levels || {};
       const signal = String(pm.signal || m.recommendation || 'WAIT').toUpperCase();
       const qty = absNumber(position.contracts ?? position.quantity ?? m.positionSize);
+      const unit = position.isOption === false ? 'share' : 'contract';
+      const quantityLabel = qty === null ? '-' : `${whole(qty)} ${unit}${qty === 1 ? '' : 's'}`;
+      if (signal === 'VERIFY') return {
+        positionLabel: position.label || m.selected || 'Last known position',
+        quantityLabel, profitLabel:'Unverified', exitLabel:'Verify',
+        reason:pm.reason || 'Confirm position and quotes with your broker. Existing risk limits still apply.'
+      };
+      const stopText = positionStopText(pm, levels);
       const entry = numberOrNullClient(m.entryPrice ?? position.entryPrice);
       const mid = numberOrNullClient(m.currentMid ?? position.currentMid);
       const costBasis = numberOrNullClient(position.costBasis ?? m.costBasis);
@@ -1369,27 +1393,15 @@
       const targetReturn = costBasis && targetPnl !== null ? targetPnl / costBasis : null;
       const targetName = trimMore ? 'Trim 2' : trimAny ? 'Trim 1' : signal.includes('EXIT') ? 'Exit' : 'Manage';
       const targetHit = trimAny && mid !== null && targetOption !== null && mid >= targetOption;
-      const quantityLabel = qty === null ? '-' : `${whole(qty)} contract${qty === 1 ? '' : 's'}`;
       const profitLabel = `${money(currentPnl)} ${pct(currentReturn)}`.trim();
       const exitLabel = trimAny
         ? `${money(targetSlv)} / ${money(targetOption)}`
         : `${money(levels.stopSLV)} / ${money(levels.exitBelowOption)}`;
-      let reason;
-      if (trimAny) {
-        const takeProfit = targetHit
-          ? `Take profits now near option mid ${money(mid)}; ${targetName} target ${money(targetOption)} is already hit.`
-          : `Take profits into ${targetName} at SLV ${money(targetSlv)} or option ${money(targetOption)}.`;
-        const profit = targetHit || targetPnl === null
-          ? `Current profit is ${money(currentPnl)} (${pct(currentReturn)}) on ${quantityLabel}.`
-          : `Estimated profit at target is ${money(targetPnl)} (${pct(targetReturn)}) on ${quantityLabel}.`;
-        reason = `${takeProfit} ${profit} Hard exit stays below option ${money(levels.exitBelowOption)} or SLV ${money(levels.stopSLV)}.`;
-      } else if (signal.includes('EXIT')) {
-        reason = `Exit/cut risk below SLV ${money(levels.stopSLV)} or option ${money(levels.exitBelowOption)}. Current P/L is ${money(currentPnl)} (${pct(currentReturn)}) on ${quantityLabel}.`;
-      } else if (signal.includes('ROLL')) {
-        reason = `Roll/extend time only if the thesis still holds; risk-off is below SLV ${money(levels.stopSLV)} or option ${money(levels.exitBelowOption)}. Current P/L is ${money(currentPnl)} (${pct(currentReturn)}) on ${quantityLabel}.`;
-      } else {
-        reason = `${pm.reason || 'Manage the open position.'} Current P/L is ${money(currentPnl)} (${pct(currentReturn)}) on ${quantityLabel}; exit below SLV ${money(levels.stopSLV)} or option ${money(levels.exitBelowOption)}.`;
-      }
+      const read = pm.reason || 'Manage the open position.';
+      const profit = trimAny && !targetHit && targetPnl !== null && position.isOption !== false && position.quantity > 0
+        ? `Estimated P/L at the ${targetName} option target is ${money(targetPnl)} (${pct(targetReturn)}) on ${quantityLabel}.`
+        : `Current P/L is ${money(currentPnl)} (${pct(currentReturn)}) on ${quantityLabel}.`;
+      const reason = `${read} ${profit} Stop condition is ${stopText}.`;
       return {
         positionLabel: position.label || m.selected || 'Active position',
         quantityLabel,
@@ -1418,10 +1430,14 @@
     function renderPositionRules(state) {
       const pm = state.signals.positionManagement || {};
       const levels = pm.levels || {};
+      if (pm.active && pm.signal === 'VERIFY') {
+        setText('positionRules', pm.reason || 'Confirm position and quotes with your broker. Existing risk limits still apply.');
+        return;
+      }
       const lines = pm.active
         ? [
             `${pm.signal || 'WAIT'} is driven by live P/L, VWAP, triggers, DTE, theta, spread, and trim targets.`,
-            `Exit below option mid ${money(levels.exitBelowOption)} or SLV stop ${money(levels.stopSLV)}.`,
+            `Stop condition is ${positionStopText(pm, levels)}.`,
             `Trim at ${money(levels.trim1SLV)} / ${money(levels.trim2SLV)} or option ${money(levels.trim1Option)} / ${money(levels.trim2Option)}.`,
             `Roll only if thesis remains valid but DTE/theta risk is too high.`
           ]
@@ -1439,7 +1455,27 @@
 
     function renderBacktest(state) {
       const report = state.raw?.calculated?.backtestReport || {};
-      document.getElementById('backtest').innerHTML = `<div class="sub">Snapshots collected: ${report.snapshotCount || 0} | V2 paper entries: ${report.paperCount || 0}. Observed quotes only; not a historical backtest.</div>` + (report.reports || []).map(row => `<div class="progress-row"><span>${esc(row.label)}</span><span class="bar"><span style="width:15%"></span></span><strong>${esc(row.status)}</strong></div>`).join('');
+      const summary = document.createElement('div');
+      summary.className = 'sub';
+      const fee = state.raw?.config?.paperRoundTripFee ?? 1;
+      summary.textContent = (report.paperCount || 0)+' paper entries across all versions. Primary check at 30 minutes. New signals assume '+money(fee)+' in round-trip fees per contract. Change this in Settings.';
+      const box = document.getElementById('backtest');
+      box.replaceChildren(summary);
+      if (!report.paperCount) {
+        const empty = document.createElement('p');
+        empty.textContent = 'No observed win rate yet. Leave Start Live running to record qualified signals and subsequent bids.';
+        box.append(empty);
+      }
+      for (const row of report.reports || []) {
+        const entry = document.createElement('div');
+        entry.className = 'paper-result';
+        const label = document.createElement('strong');
+        label.textContent = row.label;
+        const detail = document.createElement('div');
+        detail.textContent = row.status;
+        entry.append(label,detail);
+        box.append(entry);
+      }
     }
 
     function renderDiagnostics(state) {
@@ -1521,7 +1557,8 @@
       setText('missionReason', 'Dropdown choice is staged only. Click Select Contract to rebuild the trade plan, projections, score, and target odds for this contract.');
       const liveMid = numberOrNullClient(row.mid ?? row.last);
       const typedContracts = planningContractsValue(true);
-      const entry = planningEntryInfo(TradeState).entry ?? liveMid;
+      const stagedEntry = planningEntryInfo(TradeState);
+      const entry = stagedEntry.overrideActive ? stagedEntry.entry : liveMid;
       const debit = entry === null ? null : entry * typedContracts * 100;
       setText('planningAssumptionStatus', `Staged ${label}. Planning ${typedContracts} contracts at ${money(entry)}. Modeled debit/risk: ${money(debit)}. Click Select Contract to lock and recalculate the full plan.`);
       renderPairs('missionKv', [
@@ -1605,13 +1642,18 @@
       runAction('savePlanBtn', '/api/inputs', { inputs, autoLog: false }, 'Planning assumptions saved - no order placed');
     }
 
-    function saveSettings() {
+    async function saveSettings() {
+      const fee = document.getElementById('feeInput').valueAsNumber;
+      if (!Number.isFinite(fee) || fee<0) return toast('Enter a nonnegative round-trip fee.', 'warn');
       const inputs = { optionSymbol: document.getElementById('optionSymbolInput').value.trim() };
       const config = {
+        paperRoundTripFee: fee,
         expectedSilverMin: Number(document.getElementById('silverMinInput').value || 45),
         expectedSilverMax: Number(document.getElementById('silverMaxInput').value || 75)
       };
-      runAction('saveSettingsBtn', '/api/inputs', { inputs, config, autoLog: false }, 'Settings saved');
+      if (!(config.expectedSilverMax>config.expectedSilverMin && config.expectedSilverMin>0)) return toast('Check the silver price bounds.', 'warn');
+      await runAction('saveSettingsBtn', '/api/inputs', { inputs, config, autoLog: false }, 'Settings saved');
+      for (const input of document.querySelectorAll('#settingsDetails input')) delete input.dataset.edited;
     }
 
     function toggleAlerts() {
@@ -1625,6 +1667,8 @@
       const l = TradeState.levels;
       const o = TradeState.option;
       const current = {
+        buy: s.contractRecommendation?.finalDecision === 'BUY',
+        bearish: s.contractRecommendation?.direction==='bearish',
         bullishCall: Number(s.bullishCallScore) || 0,
         score: Number(s.tradeScore) || 0,
         entryTiming: Number(s.contractRecommendation?.entryTiming?.score) || 0,
@@ -1640,12 +1684,10 @@
         quality: m.dataQuality
       };
       if (!previousAlertState) { previousAlertState = current; return; }
-      if (!alertsEnabled || source === 'stream') { previousAlertState = current; return; }
-      if (previousAlertState.bullishCall < 70 && current.bullishCall >= 70) toast('Bullish Call setup crossed above 70', 'success');
-      if (previousAlertState.score < 70 && current.score >= 70) toast('Trade Score crossed above 70', 'success');
-      if (previousAlertState.score < 85 && current.score >= 85) toast('Trade Score crossed above 85', 'success');
-      if (previousAlertState.entryTiming < 75 && current.entryTiming >= 75) toast('Entry timing crossed above 75', 'success');
-      if (previousAlertState.contractScore < 75 && current.contractScore >= 75) toast('Contract quality crossed above 75', 'success');
+      if (!alertsEnabled) { previousAlertState = current; return; }
+      if (current.buy && (!previousAlertState.buy || current.bearish !== previousAlertState.bearish))
+        toast('Paper signal · '+(s.contractRecommendation.stage==='STARTER'?'25% starter · ':'')+s.contractRecommendation.recommended.label,'success');
+      if (source === 'stream') { previousAlertState = current; return; }
       if (previousAlertState.slv <= previousAlertState.vwap && current.slv > current.vwap) toast('SLV reclaimed VWAP', 'success');
       if (previousAlertState.slv <= previousAlertState.bull && current.slv > current.bull) toast('SLV reclaimed bull trigger', 'success');
       if (previousAlertState.slv >= previousAlertState.bear && current.slv < current.bear) toast('SLV crossed below bear trigger', 'warn');
@@ -1655,7 +1697,7 @@
       if (previousAlertState.positionReturn > -0.35 && current.positionReturn <= -0.35) toast('Position hit -35%', 'warn');
       if (previousAlertState.positionReturn > -0.50 && current.positionReturn <= -0.50) toast('Position hit -50%', 'error');
       if (previousAlertState.positionReturn < 0.40 && current.positionReturn >= 0.40) toast('Position hit +40%', 'success');
-      if (current.spread > 0.20) toast('Option spread became too wide', 'warn');
+      if (previousAlertState.spread<=0.20 && current.spread > 0.20) toast('Option spread became too wide', 'warn');
       if (previousAlertState.quality !== 'BAD' && current.quality === 'BAD') toast('Data quality warning: BAD', 'error');
       previousAlertState = current;
     }
@@ -1785,36 +1827,36 @@
     }
 
     function tradeEntryText(state) {
-      if (state.signals.actionSignal === 'ENTER CALLS') return `${money(state.levels.bullTrigger)} to ${money(Number(state.levels.bullTrigger) + .20)} SLV`;
-      if (String(state.signals.actionSignal || '').startsWith('ENTER PUT')) return `Below ${money(state.levels.bearTrigger)} and under VWAP`;
-      return `Wait for SLV over ${money(state.levels.bullTrigger)} and above VWAP`;
-    }
-
-    function planningSetup(state) {
-      const best = state.signals.bestSetup || {};
-      return best.id === 'positionManagement' ? best.secondarySetup || {} : best;
+      const plan = state.signals.tradePlan || {};
+      if (!(plan.trigger > 0)) return 'Waiting for a trigger';
+      return plan.direction === 'bearish'
+        ? `Below ${money(plan.trigger)} and VWAP`
+        : `Above ${money(plan.trigger)} and VWAP`;
     }
 
     function planningRecommendation(state) {
-      const setup = planningSetup(state);
       const option = state.option || {};
       if (!option.selectedContractSymbol && !option.displaySymbol) return 'SELECT CONTRACT';
+      if (option.dte < 0) return 'EXPIRED';
       if (state.market.dataQuality === 'BAD') return 'DATA BLOCKED';
-      if (setup.action === 'ENTER CALLS') return 'READY CALLS';
-      if (String(setup.action || '').startsWith('ENTER PUT')) return 'READY PUTS';
-      if (setup.action === 'AVOID') return 'AVOID';
-      if (setup.action === 'WAIT') return 'WAIT';
-      return state.market.dataQuality === 'WARNING' ? 'WATCH' : 'PLAN';
+      if (state.signals.positionManagement?.active) return 'PLAN ONLY';
+      const decision = state.signals.mission?.recommendation;
+      if (decision === 'AVOID') return 'AVOID';
+      if (state.signals.contractRecommendation?.finalDecision !== 'BUY') return 'WAIT';
+      if (['STARTER CALL', 'ENTER PUT', 'ENTER CALL'].includes(decision)) {
+        return state.signals.contractRecommendation.setupId === 'vwapBounce' ? 'SEE CANDIDATE' : decision;
+      }
+      return 'WAIT';
     }
 
     function planningReason(state) {
-      const setup = planningSetup(state);
       const status = planningRecommendation(state);
-      if (status === 'DATA BLOCKED') return `${commandReason(state)} This is a planning view only; trim/exit decisions belong in Current Position Monitor.`;
-      if (status === 'READY CALLS' || status === 'READY PUTS') return `${setup.name || 'Selected setup'} is ready for planning: ${setup.reason || state.signals.reason || '-'}`;
-      if (status === 'WAIT') return `${setup.name || 'Selected setup'} is not confirmed yet: ${setup.reason || state.signals.reason || '-'}`;
-      if (status === 'AVOID') return `${setup.name || 'Selected setup'} is not tradable right now: ${setup.reason || state.signals.reason || '-'}`;
-      return `Planning estimate only for ${contractLabel(state)}. Position HOLD/TRIM/EXIT signals are shown in Current Position Monitor.`;
+      if (status === 'DATA BLOCKED') return commandReason(state);
+      if (status === 'EXPIRED') return 'Select an unexpired option for a current plan.';
+      if (status === 'PLAN ONLY') return 'Use Current Position Monitor for the open position.';
+      if (status === 'SELECT CONTRACT') return 'Choose an expiration and strike in Options Chain.';
+      if (status === 'SEE CANDIDATE') return 'The candidate uses a VWAP setup. Use its stop and targets for that setup. This panel shows a separate breakout scenario.';
+      return state.signals.mission?.reason || 'Wait for confirmation on the selected contract.';
     }
 
     function contractLabel(state) {
@@ -1849,7 +1891,7 @@
     }
 
     function commandReason(state) {
-      if (state.market.dataQuality !== 'BAD') return state.signals.reason || '-';
+      if (state.market.marketStatus!=='OPEN' || state.market.dataQuality !== 'BAD') return state.signals.reason || '-';
       const issues = [];
       const raw = state.raw || {};
       const option = state.option || {};

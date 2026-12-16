@@ -1,5 +1,6 @@
+import {closeMinute} from './session.mjs';
 // V2: conservative context checks and observable paper outcomes. No order routing.
-export const VERSION = '2.1.0';
+export const VERSION = '2.2.0';
 export function isFresh(t, now, sec=60) {
   const age=(now-Date.parse(t||''))/1000;
   return Number.isFinite(age)&&age>=-5&&age<=sec;
@@ -49,7 +50,7 @@ export async function refreshCalendar(cache={}, now=Date.now(), fetchImpl=fetch)
   const feeds={...previous};
   await Promise.all(calendarFeeds.map(async url=>{
     try {
-      const response=await fetchImpl(url,{signal:AbortSignal.timeout(5000),headers:{'user-agent':'SLV-Trader/2.1 economic calendar'}});
+      const response=await fetchImpl(url,{signal:AbortSignal.timeout(5000),headers:{'user-agent':'SLV-Trader/2.2 economic calendar'}});
       if(!response.ok)throw Error('HTTP '+response.status);
       const events=parseCalendar(await response.text());
       if(!events.some(e=>e.time>=now-86400000))throw Error('No current or future covered events');
@@ -60,7 +61,8 @@ export async function refreshCalendar(cache={}, now=Date.now(), fetchImpl=fetch)
 }
 export function eventContext(now,cache={},manual=[]) {
   const e=eastern(now);
-  const fedDates=['2027-01-27','2027-03-17','2027-04-28','2027-06-09','2027-07-28','2027-09-15','2027-11-17','2028-01-26'];
+  // Federal Reserve revised calendar https://www.federalreserve.gov/newsevents/pressreleases/monetary20261112a.htm
+  const fedDates=['2026-01-28','2026-03-18','2026-04-29','2026-06-17','2026-07-29','2026-09-16','2026-10-28','2026-12-09','2027-01-27','2027-03-17','2027-04-28','2027-06-09','2027-07-28','2027-09-15','2027-11-17','2028-01-26'];
   const fed=fedDates.map(d=>({time:easternEpoch(d,840),title:'Scheduled FOMC decision (verify changes)',after:45}));
   const known=[...Object.values(cache.feeds||{}).flatMap(f=>f.events||[]),...fed,...manual.map(x=>({time:Date.parse(x.timestamp),title:String(x.title||'Manual economic event'),after:30}))].filter(x=>Number.isFinite(x.time));
   const active=known.find(x=>now>=x.time-10*60000&&now<=x.time+(x.after||15)*60000);
@@ -78,53 +80,167 @@ export function ivContext(option={}, history=[], now=Date.now()) {
   return {iv:Number.isFinite(iv)?iv:null,change,crush,regime:change===null?'unknown':change>=0.04?'expanding':change<=-0.04?'contracting':'stable',blocked:(change!==null&&change>=0.06)||(crush!==null&&crush>0.25)};
 }
 export function starterEvidence({now,bars=[],price,vwap,atr,spotMove,volumeScore,macro,event,ready}) {
-  if(!ready||event?.blocked||macro?.bias!=='tailwind'||!Number.isFinite(spotMove)||spotMove<0.0005||volumeScore<6||![price,vwap,atr].every(Number.isFinite)||atr<=0)return null;
+  if(!ready||event?.blocked||macro?.bias!=='tailwind'||!Number.isFinite(spotMove)||spotMove<0.0005||!Number.isFinite(volumeScore)||volumeScore<6||volumeScore>10||![price,vwap,atr].every(Number.isFinite)||atr<=0)return null;
   const m=Math.floor(now/60000),b=bars.filter(x=>x.minute<m&&x.minute>=m-8);
-  if(b.length<5||b.at(-1).minute!==m-1||b.some((x,i)=>i&&x.minute!==b[i-1].minute+1))return null;
+  if(b.length<5||b.some(x=>![x.low,x.high,x.close].every(v=>Number.isFinite(v)&&v>0)||x.low>x.close||x.high<x.close)||b.at(-1).minute!==m-1||b.some((x,i)=>i&&x.minute!==b[i-1].minute+1))return null;
   const a=b.at(-3),r=b.at(-2),h=b.at(-1),peak=Math.max(...b.slice(0,-2).map(x=>x.high));
   if(peak-a.low<atr*0.55||a.low>=r.low||h.low<r.low||h.close<=r.high||price<h.close||price>h.close+atr*0.12||price>=vwap||price<a.low+atr*0.12||price-a.low>atr*0.5)return null;
-  return {score:76,label:'ENTER',stage:'STARTER',fraction:0.25,stop:a.low,reason:'Washout, higher lows and reclaim of local resistance; silver and macro confirm. Starter only.'};
+  return {score:76,label:'ENTER',direction:1,stage:'STARTER',fraction:0.25,stop:a.low,reason:'Washout, higher lows and reclaim of local resistance; silver and macro confirm. Starter only.'};
 }
+const MINUTE = 60000;
+const dollars = value => (value < 0 ? '-$' : '$') + Math.abs(value).toFixed(2);
+const horizons = [['p30','30m'], ['p60','60m'], ['eod','Entry near close'], ['expiry','Expiry near close']];
+
+// A fresh, explicit zero bid is observable, but supplies no executable exit.
+function paperQuoteTime(q, now) {
+  const t = Date.parse(q?.quoteAt || '');
+  if (!(t <= now && t >= now - 45000) || !Number.isFinite(q?.bid) || !Number.isFinite(q.ask)
+    || q.ask <= 0 || q.bid < 0 || q.bid > q.ask || q.delayed === true) return NaN;
+  if ((q.askSize != null && !(q.askSize > 0)) || (q.bid > 0 && q.bidSize != null && !(q.bidSize > 0))) return NaN;
+  return t;
+}
+
 export function paperTick(records=[], candidate, quotes={}, now=Date.now(), fee=1) {
-  let changed=false;
-  const e=eastern(now);
-  for(const r of records) {
-    if(r.closed)continue;
-    const elapsed=(now-r.time)/60000,q=quotes[r.symbol];
-    if(!Number.isFinite(r.time)||!r.date||e.date>(r.expiration||r.date)){r.closed=true;changed=true;continue;}
-    const valid=isFresh(q?.quoteAt,now,45)&&q.bid>0&&q.ask>=q.bid;
-    if(valid&&e.minute>=570&&e.minute<960){
-      const pnl=(q.bid-r.ask)*100-(r.fee??fee);
-      if(e.date===r.date){
-        if(r.best===null||pnl>r.best){r.best=pnl;changed=true;}
-        if(r.worst===null||pnl<r.worst){r.worst=pnl;changed=true;}
-        for(const [key,mins] of [['p30',30],['p60',60]])if(r[key]===null&&elapsed>=mins&&elapsed<=mins+2){r[key]=pnl;changed=true;}
-        if(e.minute>=955&&r.eod!==pnl){r.eod=pnl;changed=true;}
-      }
-      if(e.date===r.expiration&&e.minute>=955&&r.expiry!==pnl){r.expiry=pnl;changed=true;}
+  let changed = false;
+  const e = eastern(now), close = closeMinute(e.date);
+  const inSession = e.minute >= 570 && e.minute < close;
+  const openAt = (Math.floor(now / MINUTE) - e.minute + 570) * MINUTE;
+  const closeAt = openAt + (close - 570) * MINUTE;
+  for (const r of records) {
+    if (r.closed) continue;
+    const end = r.expiration || r.date;
+    if (!Number.isFinite(r.time) || !r.date || e.date > end || (e.date === end && e.minute >= close)) {
+      r.closed = true;
+      changed = true;
+      continue;
     }
-    if(e.date===(r.expiration||r.date)&&e.minute>=960){r.closed=true;changed=true;}
+    if (!inSession || (e.date !== r.date && e.date !== r.expiration)) continue;
+    const q = quotes[r.symbol], at = paperQuoteTime(q, now);
+    if (!(at > r.time && at >= openAt)) continue;
+    const pnl = Math.round(((q.bid - r.ask) * 100 - (r.fee ?? fee)) * 100) / 100;
+    if (!Number.isFinite(pnl)) continue;
+
+    // Fix each reading at the first observed quote in its window, including a
+    // no-bid quote. Never substitute a later, more favorable mark.
+    function capture(key, due) {
+      if (Number.isFinite(r[key]) || r.noBid?.[key] || at < due) return;
+      if (q.bid === 0) (r.noBid ??= {})[key] = true;
+      else r[key] = pnl;
+      (r.observedAt ??= {})[key] = at;
+      changed = true;
+    }
+    if (e.date === r.date) {
+      if (q.bid > 0) {
+        if (r.best == null || pnl > r.best) { r.best = pnl; changed = true; }
+        if (r.worst == null || pnl < r.worst) { r.worst = pnl; changed = true; }
+      }
+      for (const [key, mins] of [['p30',30], ['p60',60]]) {
+        const due = r.time + mins * MINUTE;
+        if (now <= due + 2 * MINUTE) capture(key, due);
+      }
+      capture('eod', closeAt - 5 * MINUTE);
+    }
+    if (e.date === r.expiration) capture('expiry', closeAt - 5 * MINUTE);
   }
-  if(candidate?.symbol&&candidate.ask>0&&candidate.allowed&&!records.some(r=>r.symbol===candidate.symbol&&r.stage===candidate.stage&&now-r.time<30*60000)){
-    records.push({...candidate,time:now,date:e.date,fee,p30:null,p60:null,eod:null,expiry:null,best:null,worst:null,closed:false});changed=true;
-  }
-  return changed;
-}
-export function paperReport(records=[],snapshotCount=0) {
-  const groups=new Map();
-  for(const r of records) {
-    const keys=['All V2 paper entries','Setup: '+r.setup,'Stage: '+r.stage,'DTE: '+(r.dte??'unknown'),'Delta: '+(Number.isFinite(r.delta)?(Math.floor(Math.abs(r.delta)*10)/10).toFixed(1):'unknown'),'Volume score: '+(r.volume??'unknown'),'Trade score: '+(Number.isFinite(r.score)?Math.floor(r.score/10)*10:'unknown')];
-    for(const key of keys){const a=groups.get(key)||[];a.push(r);groups.set(key,a);}
-  }
-  const reports=[...groups].map(([label,rows])=>{
-    const metrics=[['30m','p30'],['60m','p60'],['near close','eod'],['expiry near close','expiry']].map(([name,key])=>{
-      const obs=rows.filter(r=>Number.isFinite(r[key]));
-      return obs.length?name+' n='+obs.length+', win '+Math.round(100*obs.filter(r=>r[key]>0).length/obs.length)+'%, avg USD '+(obs.reduce((sum,r)=>sum+r[key],0)/obs.length).toFixed(2):null;
-    }).filter(Boolean);
-    const observed=rows.filter(r=>Number.isFinite(r.worst)&&Number.isFinite(r.best));
-    if(observed.length)metrics.push('avg adverse USD '+(observed.reduce((sum,r)=>sum+r.worst,0)/observed.length).toFixed(2)+', favorable USD '+(observed.reduce((sum,r)=>sum+r.best,0)/observed.length).toFixed(2));
-    return {label,status:metrics.join('; ')||'Collecting executable quote outcomes'};
+
+  if (candidate?.allowed !== true || typeof candidate.symbol !== 'string' || !candidate.symbol.trim() || !inSession || !Number.isFinite(fee) || fee < 0) return changed;
+  const {symbol, stage, setup, dte, expiration, delta, volume, score, stopSLV, version=VERSION} = candidate;
+  const q = candidate.quote ?? quotes[symbol];
+  const at = paperQuoteTime(q, now);
+  if (!(at >= openAt && q.bid > 0) || (expiration && expiration < e.date)) return changed;
+  // This is a single-underlying terminal. Switching contracts or stages within
+  // one 30-minute opportunity must not inflate either comparison sample.
+  if (records.some(r => r.version === version && now - r.time < 30 * MINUTE)) return changed;
+  records.push({
+    symbol, stage, setup, dte, expiration, delta, volume, score, stopSLV, version,
+    ask:q.ask, bid:q.bid, quoteAt:q.quoteAt, time:now, date:e.date, closeAt, fee,
+    p30:null, p60:null, eod:null, expiry:null, best:null, worst:null, closed:false
   });
-  reports.push({label:'Coverage',status:'Bid-side observed outcomes per contract; gaps stay missing. Near-close samples are not official settlement. Excursions are observed on entry day only.'});
-  return {snapshotCount,paperCount:records.length,reports};
+  return true;
+}
+
+function horizonStats(rows, key, now, e) {
+  let pending = 0, unavailable = 0, noBid = 0, missing = 0;
+  const values = [];
+  for (const r of rows) {
+    if (Number.isFinite(r[key])) { values.push(r[key]); continue; }
+    if (r.noBid?.[key]) { noBid++; continue; }
+    if (key === 'p30' || key === 'p60') {
+      const due = r.time + (key === 'p30' ? 30 : 60) * MINUTE;
+      if (due >= r.closeAt) { unavailable++; continue; }
+      if (now <= due + 2 * MINUTE && now < r.closeAt) { pending++; continue; }
+    } else {
+      const date = key === 'expiry' ? r.expiration : r.date;
+      if (!date) { unavailable++; continue; }
+      if (e.date < date || (e.date === date && e.minute < closeMinute(date))) { pending++; continue; }
+    }
+    missing++;
+  }
+  const wins = values.filter(x => x > 0), losses = values.filter(x => x < 0);
+  const avg = a => a.length ? Number((a.reduce((sum,x) => sum + x, 0) / a.length).toFixed(2)) : null;
+  const n = values.length, due = n + missing + noBid;
+  const pct = (count, total) => Number((100 * count / total).toFixed(1));
+  const stats = {
+    entries:rows.length, due, n, wins:wins.length, losses:losses.length, flat:n - wins.length - losses.length,
+    winPct:n ? pct(wins.length, n) : null, avgNet:avg(values), avgWin:avg(wins), avgLoss:avg(losses),
+    pending, unavailable, noBid, missing
+  };
+  const parts = ['n=' + n + '/' + due + ' due'];
+  if (n) {
+    parts.push('win ' + stats.winPct + '% (' + wins.length + '/' + n + ')', 'avg net ' + dollars(stats.avgNet));
+    if (wins.length) parts.push('avg win ' + dollars(stats.avgWin));
+    if (losses.length) parts.push('avg loss ' + dollars(stats.avgLoss));
+  }
+  if (noBid) parts.push(noBid + ' no bid');
+  if (missing) parts.push(missing + ' missing');
+  if (n && n < due) parts.push('wins across all due ' + pct(wins.length,due) + '–' + pct(wins.length + due - n,due) + '%');
+  if (pending) parts.push(pending + ' pending');
+  if (unavailable) parts.push(unavailable + ' N/A');
+  return {status:parts.join(' · '), stats};
+}
+
+export function paperReport(records=[], snapshotCount=0, now=Date.now()) {
+  const e = eastern(now), groups = new Map(), reports = [], breakdowns = [], priorCloses = new Map();
+  for (const r of records) {
+    const version = r.version || 'Unversioned';
+    if (!groups.has(version)) groups.set(version, []);
+    // Earlier persisted entries lacked closeAt. Recover the session
+    // boundary only, never synthesize an option price.
+    if (!Number.isFinite(r.closeAt) && closeMinute(r.date)) {
+      if (!priorCloses.has(r.date)) priorCloses.set(r.date, easternEpoch(r.date, closeMinute(r.date)));
+      groups.get(version).push({...r, closeAt:priorCloses.get(r.date)});
+    } else groups.get(version).push(r);
+  }
+  for (const [version, rows] of [...groups].reverse()) {
+    for (const [key, title] of horizons) {
+      reports.push({label:version + ' · ' + title, ...horizonStats(rows, key, now, e)});
+    }
+    const observed = rows.filter(r => Number.isFinite(r.best) && Number.isFinite(r.worst));
+    if (observed.length) {
+      const mean = field => dollars(observed.reduce((sum,r) => sum + r[field],0) / observed.length);
+      reports.push({label:version + ' · Entry day', status:'n=' + observed.length + ' · avg observed low ' + mean('worst') + ' · avg observed high ' + mean('best')});
+    }
+    // Keep diagnostics in the JSON report. Show setup and stage splits
+    // on the dashboard using a consistent 30-minute horizon.
+    for (const field of ['setup','stage','dte','delta','volume','score']) {
+      const buckets = new Map();
+      for (const r of rows) {
+        let name = r[field];
+        if (field === 'delta' && Number.isFinite(name)) name = Math.floor(Math.abs(name)*10)/10;
+        if (field === 'score' && Number.isFinite(name)) name = Math.floor(name/10)*10;
+        if (name == null) continue;
+        if (!buckets.has(name)) buckets.set(name,[]);
+        buckets.get(name).push(r);
+      }
+      for (const [name, bucket] of buckets) {
+        const metric = horizonStats(bucket, 'p30', now, e);
+        breakdowns.push({version, field, name, p30:metric.stats});
+        if (buckets.size > 1 && (field === 'setup' || field === 'stage')) {
+          reports.push({label:version + ' · 30m · ' + name, ...metric});
+        }
+      }
+    }
+  }
+  reports.push({label:'Method', status:'Each sample tracks one contract from the ask to the first observed bid, less fees. Only positive results count as wins. The range shows how missing and zero bids could affect the rate. Close readings use the last five minutes. Signals may be correlated.'});
+  return {snapshotCount, paperCount:records.length, reports, breakdowns};
 }
