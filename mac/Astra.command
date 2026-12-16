@@ -8,7 +8,7 @@ fail() {
   exit 1
 }
 
-project="$HOME/Documents/Codex/SLV-Trader-Astra"
+project="${ASTRA_INSTALL_ROOT:-$HOME}/Documents/Codex/SLV-Trader-Astra"
 cd -P "$project" || fail "Cannot find Astra. Run Install-Astra.command first."
 export HOST=127.0.0.1 PORT=8798 SLV_TERMINAL_NO_SERVER=0
 for file in .env local_app/data/state.local.json slv-terminal.log; do
@@ -26,7 +26,8 @@ for candidate in /Applications/Codex.app/Contents/Resources/node "$(command -v n
 done
 [ -n "$node_bin" ] || fail "Astra needs Node.js 22 or newer. Update Codex or install Node.js from nodejs.org."
 
-echo "Starting SLV Command Center Astra V2.2.0..."
+version="$("$node_bin" -p "require('./package.json').version")" || fail "Check your Astra installation."
+echo "Starting SLV Command Center Astra V$version..."
 echo "Project: $project"
 echo "Using Node: $node_bin"
 echo "Dashboard: http://$HOST:$PORT"

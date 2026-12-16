@@ -1,8 +1,10 @@
 .DS_Store
 node_modules/
 .env
-local_app/data/state.local.json
-local_app/data/*.bak
+.env.*
+!.env.example
+local_app/data/**
+!local_app/data/state.json
 *.log
 set-tastytrade-password.command
 set-tastytrade-refresh-token.command

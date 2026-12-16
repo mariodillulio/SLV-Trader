@@ -9,8 +9,10 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { fetchMetalPriceSilver, invalidSilver } from '../providers/metalPriceProvider.js';
 import { closeMinute } from './session.mjs';
+import { localLegacy } from './journal-legacy.mjs';
+import { JournalError, journalView, saveJournalEvent, saveBrief, downloadFills, mergeFills, runnerSummary } from './journal.mjs';
 import { spotMomentum, entryEvidence, contractGate } from './entry-timing.mjs';
-import { VERSION, isFresh, macroContext, refreshCalendar, eventContext, ivContext, starterEvidence, paperTick, paperReport } from './entry-context.mjs';
+import { VERSION, eastern, easternEpoch, isFresh, macroContext, refreshCalendar, eventContext, ivContext, starterEvidence, paperTick, paperReport } from './entry-context.mjs';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const root = path.resolve(__dirname, '..');
@@ -78,6 +80,7 @@ const server = http.createServer(async (req, res) => {
       return res.end();
     }
     const url = new URL(req.url, `http://${req.headers.host}`);
+    if (/^\/api\/(journal|brief)(\/|$)/.test(url.pathname)) return await journalRequest(req,res,url);
     if (req.method === 'GET' && url.pathname === '/api/health') return sendJson(res, {ok:true,version:VERSION,pid:process.pid});
     if (req.method === 'GET' && url.pathname === '/') return await sendFile(res, path.join(publicDir, 'index.html'), 'text/html');
     if (req.method === 'GET' && url.pathname === '/auth/tastytrade/url') return sendJson(res, await buildOAuthUrl());
@@ -267,13 +270,28 @@ async function terminalPayload() {
   }
   if (chainAfter !== chainBefore || positionsAfter !== positionsBefore) reconcileDxSubscriptions(state);
   const calculated = calculate(state.inputs, state);
+  const held = calculated.positionManagement?.position;
+  const heldQuote = held?.isOption ? optionLiveQuote(held) : {};
+  const liveBid = live.connected && calculated.market.marketStatus==='OPEN' &&
+    isFresh(heldQuote.quoteAt, Date.now(),45) && heldQuote.ask >= heldQuote.bid ? heldQuote.bid : null;
+  const matchedPosition = held?.source === 'tastytrade' && held?.occSymbol
+    ? state.tastytradePositions.map(normalizePositionRecord).find(p=>p.occSymbol===held.occSymbol) : null;
+  calculated.runner = runnerSummary(state,matchedPosition ? {...held,entryPrice:matchedPosition.averagePrice} : null,liveBid);
   const rec = calculated.contractRecommendation;
   const opt = rec?.recommended;
   const q = opt ? optionLiveQuote(opt) : {};
-  const paperChanged = paperTick(state.paperEntries, opt ? {symbol:opt.streamerSymbol || optionPrimaryLiveSymbol(opt), ask:q.ask, quote:q, stopSLV:opt.stopSLV, allowed:rec.finalDecision === 'BUY', setup:rec.setupId, stage:rec.entryTiming?.stage || 'CONFIRMED', dte:opt.dte, expiration:opt.expiration, delta:opt.delta, volume:calculated.volumeScore, score:calculated.tradeScore, version:VERSION} : null, live.symbols, Date.now(), Math.max(0,numberOrNull(state.config.paperRoundTripFee) ?? 1));
+  const now = Date.now();
+  const paperChanged = paperTick(state.paperEntries, opt ? {
+    symbol:opt.streamerSymbol || optionPrimaryLiveSymbol(opt), ask:q.ask, quote:q, stopSLV:opt.stopSLV,
+    allowed:rec.finalDecision === 'BUY', setup:rec.setupId, stage:rec.entryTiming?.stage || 'CONFIRMED',
+    dte:opt.dte, expiration:opt.expiration, delta:opt.delta, volume:calculated.volumeScore,
+    score:calculated.tradeScore, version:VERSION, planContracts:numberOrNull(state.inputs.contracts),
+    entryReason:rec.entryTiming?.reason,
+    selectedSymbol:calculated.selectedOption?.streamerSymbol || calculated.selectedOption?.symbol
+  } : null, live.symbols, now, Math.max(0,numberOrNull(state.config.paperRoundTripFee) ?? 1));
   state.paperEntries = state.paperEntries.slice(-1000);
-  calculated.backtestReport = paperReport(state.paperEntries, state.signalSnapshots.length);
   const signalLogged = recordSignalSnapshotIfNeeded(state, calculated);
+  calculated.backtestReport = buildPaperReport(state, now);
   if (signalLogged || paperChanged) await writeState(state);
   const optionChain = enrichOptionChainWithLive(state.optionChain, numberOrNull(calculated.market?.slv?.price), live.connected ? {} : state.inputs);
   const positions = calculatePositions(state, calculated);
@@ -283,7 +301,8 @@ async function terminalPayload() {
     config:{expectedSilverMin:state.config.expectedSilverMin,expectedSilverMax:state.config.expectedSilverMax,
       paperRoundTripFee:state.config.paperRoundTripFee ?? 1},
     optionChain,
-    calculated: { ...calculated, positions, actionTimeline: state.actionTimeline || [], signalSnapshots: state.signalSnapshots.slice(-100) },
+    calculated: { ...calculated, positions, actionTimeline: state.actionTimeline.slice(-200),
+      signalSnapshots: state.signalSnapshots.slice(-100), manualSnapshots:manualSnapshots(state.log) },
     live: liveSnapshot(),
     auth: await authStatus(),
     marketStatus: marketStatus(),
@@ -293,6 +312,63 @@ async function terminalPayload() {
     nextScheduledUpdate: nextScheduledUpdate(),
     chart: buildChart(state.log, calculated)
   };
+}
+
+// Serialize journal mutations. A broker sync cannot overwrite a manual note
+// written during the download. No account numbers or raw broker rows leave here.
+let journalQueue = Promise.resolve();
+async function currentJournal() {
+  const state = await readState();
+  return journalView(state, await localLegacy(state,path.dirname(localStatePath)));
+}
+async function journalRequest(req,res,url) {
+  const route = url.pathname;
+  try {
+    if (req.method === 'GET' && route === '/api/journal') {
+      return sendJson(res,await currentJournal());
+    }
+    if (req.method === 'GET' && ['/api/brief','/api/brief/chatgpt'].includes(route)) {
+      const {buildBrief, BRIEF_TYPES} = await import('./brief.mjs');
+      const supplied = (url.searchParams.get('type') || 'Intraday').replaceAll('_',' ').toLowerCase();
+      const type = BRIEF_TYPES.find(name=>name.toLowerCase()===supplied);
+      if (!type) throw new JournalError('Choose a supported brief.');
+      const payload = await dashboardPoll();
+      const journal = (await currentJournal()).completedTrades;
+      const brief=buildBrief(payload,{type,journal});
+      return sendJson(res,route.endsWith('/chatgpt') ? brief.chatGPTPackage ?? {prompt:brief.prompt} : brief);
+    }
+    if (req.method !== 'POST' || !['/api/journal/event','/api/journal/sync','/api/brief/save'].includes(route))
+      return sendJson(res,{error:'Unknown journal request.'},404);
+    const body = await readBody(req);
+    const task = journalQueue.then(async () => {
+      const state = await readState();
+      const legacy = await localLegacy(state,path.dirname(localStatePath));
+      let message = 'Event saved.';
+      if (route === '/api/journal/event') {
+        if (!saveJournalEvent(state,body,Date.now(),legacy))
+          return {ok:true,journal:journalView(state,legacy),message:'Event already saved.'};
+      } else if (route === '/api/brief/save') {
+        saveBrief(state,body);
+        message = 'Brief saved.';
+      } else {
+        if (!hasTastytradeAuth(state)) throw new JournalError('Connect Tastytrade before syncing fills.');
+        const client=tastytradeClient(state.config);
+        const account=state.config.tastytradeAccountNumber || state.positionsState?.accountNumber || await client.firstAccountNumber();
+        const rows=await downloadFills(client.transactionPage,account);
+        const {added,skipped}=mergeFills(state,rows,account);
+        message=added+' new fills. '+skipped+' unrelated or unsupported rows skipped.';
+      }
+      const journal=journalView(state,legacy);
+      await writeState(state);
+      return {ok:true,journal,message};
+    });
+    journalQueue = task.catch(()=>{});
+    return sendJson(res,await task);
+  } catch (error) {
+    if (error instanceof JournalError) return sendJson(res,{error:error.message},400);
+    if (route === '/api/journal/sync') return sendJson(res,{error:'Fill sync failed. Check Tastytrade access and refresh history.'},502);
+    return sendJson(res,{error:'Unable to complete this request. Refresh and check the local journal.'},500);
+  }
 }
 
 async function updateInputs(req, res) {
@@ -851,7 +927,7 @@ function calculate(input, state = {}) {
     targetOdds,
     missionControl,
     aiTradeBrainText,
-    backtestReport: buildBacktestReportPlaceholder(state),
+    backtestReport: buildPaperReport(state),
     selectedOption,
     options: optionProjection,
     watchlist: buildWatchlist(state, market),
@@ -2571,9 +2647,71 @@ function generateAITradeBrainText(ctx) {
   return parts.join(' ').split(/\s+/).slice(0, 100).join(' ');
 }
 
-function buildBacktestReportPlaceholder(state = {}) {
-  const snapshots = state.signalSnapshots || [];
-  return paperReport(state.paperEntries || [], snapshots.length);
+function buildPaperReport(state = {}, now = Date.now()) {
+  const entries = state.paperEntries || [];
+  const report = paperReport(entries, state.signalSnapshots?.length || 0, now);
+  report.journal = paperJournal(entries, now);
+  return report;
+}
+
+// Project saved observations only. A fixed-horizon bid is a comparison mark,
+// never an actual sale. Older entries may have net P/L but no saved bid or size.
+export function paperJournal(entries = [], now = Date.now()) {
+  const current = eastern(now);
+  const finite = value => Number.isFinite(value) ? value : null;
+  const text = value => typeof value === 'string' ? value : null;
+  return entries.slice(-100).reverse().map(r => {
+    const parsed = parseOptionSymbol(r.symbol);
+    const planContracts = Number.isSafeInteger(r.planContracts) && r.planContracts > 0 ? r.planContracts : null;
+    const close = finite(r.closeAt) ?? (closeMinute(r.date) ? easternEpoch(r.date, closeMinute(r.date)) : null);
+    function outcome(key, horizon, minutes) {
+      const netPerContract = finite(r[key]);
+      const exitBid = finite(r.observedBid?.[key]);
+      const exitTime = finite(r.observedAt?.[key]);
+      let status;
+      if (r.noBid?.[key]) status = 'No bid';
+      else if (netPerContract !== null) status = netPerContract > 0 ? 'Win' : netPerContract < 0 ? 'Loss' : 'Flat';
+      else if (minutes) {
+        const due = r.time + minutes * 60000;
+        status = !close || !Number.isFinite(due) || due >= close ? 'N/A'
+          : now <= due + 120000 && now < close ? 'Pending' : 'Missing quote';
+      } else {
+        const date = key === 'expiry' ? r.expiration : r.date;
+        status = !date ? 'N/A' : current.date < date || (current.date === date && current.minute < closeMinute(date))
+          ? 'Pending' : 'Missing quote';
+      }
+      const netPlan = netPerContract !== null && planContracts ? round2(netPerContract * planContracts) : null;
+      return {horizon, status, exitBid, exitTime, netPerContract, netPlan};
+    }
+    const outcomes = [outcome('p30','30m',30), outcome('p60','60m',60), outcome('eod','Entry close'), outcome('expiry','Expiry close')];
+    return {
+      time:finite(r.time), version:text(r.version), setup:text(r.setup), stage:text(r.stage),
+      direction:parsed?.type === 'C' ? 'CALL' : parsed?.type === 'P' ? 'PUT' : null,
+      symbol:text(r.symbol), label:parsed ? readableContractLabel(parsed) : null,
+      selectedSymbol:text(r.selectedSymbol), reason:text(r.entryReason), planContracts,
+      entryAsk:finite(r.ask), fee:finite(r.fee), ...outcomes[0], outcomes
+    };
+  });
+}
+
+// Exclude runtime errors, broker messages, raw notes and arbitrary saved fields.
+export function manualSnapshots(log = []) {
+  const sources = new Map([
+    ['Logged from local dashboard', 'Manual snapshot'],
+    ['Manual/local update', 'Settings update'],
+    ['Daily data reset', 'Daily reset']
+  ]);
+  const fields = ['timestamp','marketStatus','silverPrice','slvPrice','vwap','bullTrigger','bearTrigger',
+    'tradeScore','activeSetup','action','contractDecision','selectedContract','recommendedContract',
+    'optionBid','optionAsk','optionMid','dataQuality'];
+  return log.filter(row => sources.has(row?.notes)).slice(-100).map(row => {
+    const result = {source:sources.get(row.notes)};
+    for (const key of fields) {
+      const value = row[key];
+      result[key] = typeof value === 'string' || Number.isFinite(value) ? value : null;
+    }
+    return result;
+  });
 }
 
 function calculatePositions(state = {}, calculated = {}) {
@@ -3449,14 +3587,14 @@ function appendLog(state, notes) {
   state.log.push({
     timestamp: new Date().toISOString(),
     marketStatus: marketStatus(),
-    silverSpot: c.silver?.price,
-    silverPrice: c.silver?.price,
+    silverSpot: signalSnapshot.silverPrice,
+    silverPrice: signalSnapshot.silverPrice,
     silverFutures: null,
-    slvPrice: state.inputs.slvPrice,
+    slvPrice: signalSnapshot.slvPrice,
     slvVolume: state.inputs.slvVolume,
     avgSlvVolume: state.inputs.avgSlvVolume,
     volumePace: c.volumePace,
-    vwap: state.inputs.vwap,
+    vwap: signalSnapshot.vwap,
     openingRangeHigh: state.inputs.openingRangeHigh,
     openingRangeLow: state.inputs.openingRangeLow,
     bullTrigger: c.bullTrigger,
@@ -3710,16 +3848,16 @@ function tastytradeClient(config) {
     }
     throw new Error(`Tastytrade login failed. ${errors.join(' | ')}`);
   }
-  async function authed(pathname, options = {}) {
+  async function authed(pathname, options = {}, envelope = false) {
     const token = await authHeader(config, session);
-    return request(pathname, { ...options, headers: apiHeaders({ ...(options.headers || {}), Authorization: token }) });
+    return request(pathname, { ...options, headers: apiHeaders({ ...(options.headers || {}), Authorization: token }) }, envelope);
   }
-  async function request(pathname, options = {}) {
+  async function request(pathname, options = {}, envelope = false) {
     const response = await fetch(activeBaseUrl + pathname, options);
     const text = await response.text();
     if (!response.ok) throw new Error(`Tastytrade ${response.status} from ${activeBaseUrl}: ${text}`);
     const parsed = text ? JSON.parse(text) : {};
-    return parsed.data || parsed;
+    return envelope ? parsed : parsed.data || parsed;
   }
   async function authedFirst(paths, label) {
     const errors = [];
@@ -3749,6 +3887,7 @@ function tastytradeClient(config) {
       const account = accounts[0].account || accounts[0];
       return account['account-number'] || account.accountNumber || account.number;
     },
+    transactionPage: pathname => authed(pathname, {method:'GET', signal:AbortSignal.timeout(15000)}, true),
     positions: async accountNumber => {
       if (!accountNumber) throw new Error('No account selected for positions');
       const data = await authed('/accounts/'+encodeURIComponent(accountNumber)+'/positions');

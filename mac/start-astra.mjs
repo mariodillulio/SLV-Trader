@@ -6,6 +6,7 @@ import { spawnSync } from 'node:child_process';
 const host = '127.0.0.1', port = 8798;
 const url = 'http://' + host + ':' + port;
 const state = 'local_app/data/state.local.json';
+const {version} = JSON.parse(readFileSync('package.json','utf8'));
 try {
   const data = JSON.parse(readFileSync(existsSync(state) ? state : 'local_app/data/state.json', 'utf8'));
   if (!data || typeof data !== 'object' || Array.isArray(data)) throw new Error();
@@ -19,7 +20,7 @@ await new Promise(resolve => {
   const probe = createServer();
   probe.once('error', error => {
     console.error(error.code === 'EADDRINUSE'
-      ? 'Port 8798 is busy. If V2 is running, press Control+C in its Terminal window, then double-click Desktop/Astra.command.'
+      ? 'Port 8798 is busy. Press Control+C in the Terminal window running V2 or Astra, then double-click Desktop/Astra.command.'
       : 'Cannot open local port 8798. Check your Mac permissions.');
     process.exit(1);
   });
@@ -31,7 +32,7 @@ async function checkHealth() {
   try {
     const response = await fetch(url + '/api/health', { signal:AbortSignal.timeout(1500), redirect:'error' });
     const data = await response.json();
-    if (response.ok && data.ok === true && data.version === '2.2.0' && data.pid === process.pid) {
+    if (response.ok && data.ok === true && data.version === version && data.pid === process.pid) {
       console.log('Astra is ready. Keep this window open. Press Control+C here to stop.');
       const opened = spawnSync(process.platform === 'darwin' ? '/usr/bin/open' : 'open', [url], {stdio:'ignore',timeout:5000});
       if (opened.status !== 0) console.warn('Open ' + url + ' in your browser.');

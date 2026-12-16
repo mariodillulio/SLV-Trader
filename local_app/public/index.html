@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>SLV Command Center · Astra 2.2</title>
+  <title>Astra 2.3.0 · SLV Command Center</title>
   <style>
     :root {
       color-scheme: dark;
@@ -21,9 +21,9 @@
       --orange: #fb923c;
     }
     * { box-sizing: border-box; }
-    html, body { overflow-x: hidden; }
+    html, body { overflow-x: clip; }
     body { margin: 0; background: var(--bg); color: var(--text); font-family: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; }
-    header { position: sticky; top: 0; z-index: 20; display: flex; align-items: center; justify-content: space-between; gap: 14px; padding: 10px 14px; background: rgba(7, 10, 16, .96); border-bottom: 1px solid var(--line); backdrop-filter: blur(10px); }
+    header { position: sticky; top: 0; z-index: 20; background: rgba(7, 10, 16, .96); border-bottom: 1px solid var(--line); backdrop-filter: blur(10px); }
     h1 { margin: 0; font-size: clamp(20px, 2vw, 30px); letter-spacing: 0; line-height: 1; }
     h2 { margin: 0 0 9px; color: var(--yellow); font-size: 12px; letter-spacing: .08em; text-transform: uppercase; }
     button, select, input { min-height: 32px; border-radius: 6px; border: 1px solid var(--line); background: #111b2a; color: var(--text); font-weight: 760; }
@@ -40,26 +40,10 @@
     .dot.good { background: var(--green); }
     .dot.warn { background: var(--yellow); }
     .cockpit { display: grid; gap: 10px; }
-    .desk-primary { display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); gap: 10px; align-items: stretch; }
-    .desk-primary > .map-card { grid-column: 1 / -1; order: 1; }
-    .desk-primary > .market-card { grid-column: span 3; order: 2; }
-    .desk-primary > .command-card { grid-column: span 3; order: 3; }
-    .desk-primary > .mission-card { grid-column: span 6; order: 4; }
-    .desk-context { display: grid; grid-template-columns: minmax(420px, 1.05fr) minmax(380px, .95fr); gap: 10px; align-items: stretch; }
-    .desk-support { display: grid; grid-template-columns: minmax(420px, 1.2fr) minmax(320px, .8fr); gap: 10px; align-items: stretch; }
-    .desk-support .why-card { grid-column: 1 / -1; }
-    .desk-planning { display: grid; grid-template-columns: minmax(310px, 1.1fr) minmax(260px, .82fr) minmax(260px, .9fr) minmax(300px, 1fr); gap: 10px; align-items: stretch; }
-    .reference-row { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 10px; align-items: stretch; }
-    .trade-plan-card { order: 1; }
-    .trade-score-card { order: 2; }
-    .odds-card { order: 3; }
-    .selected-contract-card { order: 4; }
-    .row-2 { display: grid; grid-template-columns: 1.25fr 1fr 1fr .95fr; gap: 10px; align-items: stretch; }
-    .section-block { display: grid; gap: 10px; border: 1px solid rgba(39,52,73,.72); border-radius: 8px; padding: 10px; background: rgba(17,28,43,.28); }
+    .reference-row { display: grid; grid-template-columns: repeat(3, minmax(0,1fr)); gap: 10px; align-items: stretch; }
     .section-heading { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; border-bottom: 1px solid rgba(39,52,73,.55); padding-bottom: 8px; }
     .section-heading h2 { margin: 0; color: var(--cyan); font-size: 14px; letter-spacing: .06em; }
     .section-heading .sub { margin: 0; text-align: right; }
-    .position-row { display: grid; grid-template-columns: 1fr; gap: 10px; }
     .planning-row { display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); gap: 10px; }
     .card { background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 12px; min-height: 118px; min-width: 0; }
     .compact { min-height: 0; }
@@ -110,7 +94,7 @@
     .label { color: var(--muted); font-size: 12px; }
     .value { text-align: right; font-weight: 820; overflow-wrap: anywhere; }
     .price-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; min-width: 0; }
-    .market-card .price-grid { grid-template-columns: 1fr; }
+
     .price-box { border: 1px solid var(--line); border-radius: 7px; padding: 10px; background: var(--panel-2); min-width: 0; }
     .price-box label { display: block; color: var(--muted); font-size: 11px; margin-bottom: 5px; }
     .price-box strong { display: block; font-size: clamp(25px, 2.35vw, 38px); line-height: 1; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
@@ -129,13 +113,13 @@
     .map-current-read span { color: var(--muted); font-size: 10px; text-transform: uppercase; letter-spacing: .05em; }
     .map-current-read strong { color: var(--cyan); font-size: clamp(28px, 4vw, 42px); line-height: .9; font-variant-numeric: tabular-nums; }
     .map-current-read em { color: var(--muted); font-style: normal; font-size: 11px; line-height: 1.22; }
-    .trade-rail { position: relative; height: 102px; border: 1px solid var(--line); border-radius: 9px; background: linear-gradient(90deg, rgba(239,68,68,.30) 0%, rgba(250,204,21,.16) 48%, rgba(34,197,94,.27) 100%); overflow: hidden; }
+    .trade-rail { position: relative; height: 122px; border: 1px solid var(--line); border-radius: 9px; background: linear-gradient(90deg, rgba(239,68,68,.30) 0%, rgba(250,204,21,.16) 48%, rgba(34,197,94,.27) 100%); overflow: hidden; }
     .trade-rail::before { content: ""; position: absolute; left: 12px; right: 12px; top: 30px; height: 13px; border-radius: 999px; background: rgba(231,238,248,.18); box-shadow: inset 0 0 0 1px rgba(231,238,248,.08); }
     .level-line { position: absolute; top: 9px; height: 50px; width: 2px; transform: translateX(-1px); background: rgba(226,232,240,.58); }
     .level-line.danger { background: #fb7185; }
     .level-line.entry, .level-line.target, .level-line.runner { background: #86efac; }
     .level-line.current { width: 5px; border-radius: 99px; background: var(--cyan); box-shadow: 0 0 16px var(--cyan); }
-    .line-text { position: absolute; top: calc(54px + var(--lane, 0) * 16px); left: 50%; transform: translateX(-50%); width: 76px; color: var(--text); text-align: center; font-size: 9px; line-height: 1.04; text-shadow: 0 1px 2px #000; pointer-events: none; }
+    .line-text { position: absolute; top: calc(44px + var(--lane, 0) * 22px); left: 50%; transform: translateX(-50%); width: 76px; color: var(--text); text-align: center; font-size: 9px; line-height: 1.04; text-shadow: 0 1px 2px #000; pointer-events: none; }
     .line-text b { display: block; color: var(--muted); font-size: 9px; font-weight: 850; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
     .line-text small { display: block; color: var(--text); font-size: 10px; font-weight: 900; font-variant-numeric: tabular-nums; }
     .line-text.edge-left { left: 0; transform: translateX(0); text-align: left; padding-left: 3px; }
@@ -192,69 +176,185 @@
     .badge.trim { color: var(--yellow); background: rgba(250,204,21,.12); }
     .badge.exit { color: var(--red); background: rgba(239,68,68,.12); }
     .badge.hold { color: var(--cyan); background: rgba(103,232,249,.10); }
-    @media (max-width: 1280px) {
-      .desk-primary { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-      .desk-primary > .map-card { grid-column: 1 / -1; }
-      .desk-primary > .market-card,
-      .desk-primary > .command-card,
-      .desk-primary > .mission-card { grid-column: auto; }
-      .desk-primary > .mission-card { grid-column: 1 / -1; }
-      .planning-row > .card { grid-column: auto; }
-      .desk-context, .desk-support, .desk-planning, .reference-row, .row-2, .position-row, .planning-row { grid-template-columns: 1fr 1fr; }
-      .map-card, .chart-card { grid-column: 1 / -1; }
-      .map-levels { grid-template-columns: repeat(4, minmax(0, 1fr)); }
-      .selector-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
-      .selector-guide { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-    }
-    @media (max-width: 720px) {
-      header { align-items: flex-start; flex-direction: column; }
-      .toolbar { justify-content: flex-start; }
-      .desk-primary, .desk-context, .desk-support, .desk-planning, .reference-row, .row-2, .position-row, .planning-row, .price-grid, .metric-grid, .mission-detail-grid { grid-template-columns: 1fr; }
-      .desk-primary > .market-card,
-      .desk-primary > .command-card,
-      .desk-primary > .mission-card,
-      .desk-primary > .map-card { grid-column: auto; }
-      .map-card, .chart-card { grid-column: auto; }
-      .trade-map { grid-template-columns: 1fr; }
-      .map-levels { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-      .section-heading { align-items: flex-start; flex-direction: column; }
-      .section-heading .sub { text-align: left; }
-      .selector-grid { grid-template-columns: 1fr; }
-      .selector-guide { grid-template-columns: 1fr; }
-      .action-label { font-size: 44px; }
-      .timeline-row { grid-template-columns: 1fr 1fr; }
-    }
     .paper-result { margin-top: 10px; padding: 10px 0; border-top: 1px solid var(--line); line-height: 1.55; font-size: 13px; overflow-wrap:anywhere; }
     .paper-result strong { display:block; margin-bottom: 3px; }
     #backtest .sub { line-height: 1.55; }
     #backtest { max-height: 540px; overflow: auto; }
+    [hidden] { display:none !important; }
+    :focus-visible { outline: 2px solid var(--cyan); outline-offset: -2px; }
+    header { padding: 0 16px; }
+    main { max-width:1640px; padding:16px; }
+    .masthead, .tabs, #positionStrip { width:100%; max-width:1608px; margin:0 auto; }
+    .masthead { display:flex; gap:14px; align-items:center; justify-content:space-between; padding:14px 0 10px; flex-wrap:wrap; }
+    .masthead h1 { display:flex; align-items:center; gap:9px; font-size:23px; letter-spacing:-.03em; white-space:nowrap; }
+    .masthead svg { color:var(--cyan); }
+    .app-label { padding-left:10px; border-left:1px solid var(--line); font-size:15px; color:#bccce0; letter-spacing:0; font-weight:620; }
+    #engineVersion { font-size:11px; color:var(--cyan); letter-spacing:.035em; font-weight:620; }
+    .masthead .topline { margin:0; gap:6px; }
+    .toolbar button, .links button { font:600 12px system-ui,sans-serif; }
+    button.primary, #selectContractBtn, #saveSettingsBtn { background:var(--cyan); border-color:var(--cyan); color:#04151c; }
+    button.primary:hover, #selectContractBtn:hover, #saveSettingsBtn:hover { background:#b9f6ff; }
+    #positionStrip { border-radius:7px; padding:8px 12px; display:flex; align-items:center; flex-wrap:wrap; gap:7px 16px; border:1px solid #25555f; background:#0b222c; font-size:13px; font-variant-numeric:tabular-nums; text-align:left; }
+    #positionStrip:hover { border-color:var(--cyan); }
+    #stripSource { color:var(--cyan); text-transform:uppercase; font-size:11px; letter-spacing:.08em; }
+    #stripQuote { color: #b7c7d9; font-size:12px; }
+    .strip-link { color:var(--cyan); margin-left:auto; }
+    .tabs { display:flex; align-items:stretch; gap:6px; overflow-x:auto; scrollbar-width:thin; scrollbar-color:#284353 transparent; padding-top:6px; }
+    .tabs button { flex:0 0 auto; white-space:nowrap; padding:11px 16px 13px; background:transparent; font:620 14px system-ui,sans-serif; color:#9dadc3; border:0; border-bottom:3px solid transparent; border-radius:6px 6px 0 0; }
+    .tabs button[aria-selected="true"] { color:var(--cyan); background:linear-gradient(transparent,#102934); border-bottom-color:var(--cyan); }
+    .tabs button:hover { color:var(--text); background-color:var(--panel-2); }
+    #planSection, #contextSection, #optionsDetails, #diagnosticsDetails { scroll-margin-top:195px; }
+    .tabs button { min-width:116px; }
+    #briefType { width:auto; }
+    #runnerKv { margin-top:10px; grid-template-columns:repeat(3,minmax(0,1fr) minmax(0,1fr)); }
+    #runnerKv .label { padding-left:8px; }
+    .brief-copy { font:14px/1.65 ui-monospace,SFMono-Regular,Menlo,monospace; background:#080f1a; color:#dce8f7; overflow-wrap:anywhere; white-space:pre-wrap; padding:16px; border:1px solid var(--line); border-radius:7px; margin:12px 0; }
+    #briefPreview pre, #savedBriefs pre { margin:10px; }
+    #savedBriefs { display:grid; gap:7px; }
+    #briefPanel h3 { padding:6px 12px 0; }
+    #briefPanel .button-row label { color:var(--muted); font-size:13px; }
+    #briefPanel .button-row { flex-wrap:wrap; }
+    #briefPanel .section-heading { align-items:center; }
+    .tab-page, .cockpit { display:grid; grid-template-columns:minmax(0,1fr); gap:14px; min-width:0; }
+    .tab-page > *, .details-body, .selector-grid > *, .metric-grid > *, .button-row { min-width:0; }
+    .overview-grid, .journal-grid { display:grid; gap:14px; grid-template-columns:minmax(0,1.1fr) minmax(0,1fr); }
+    .journal-grid { margin:18px 0; }
+    #journalHorizon { width:auto; }
+    #actualJournal :is(td, th) { overflow-wrap:anywhere; min-width:72px; }
+    #actualJournal td:first-child, #actualJournal td:last-child { min-width:142px; max-width:360px; }
+    #actualJournal textarea { font-size:14px; }
+    #paperLedger, #snapshotTable { white-space:nowrap; }
+    #contextSection .progress-row { grid-template-columns:108px minmax(35px,1fr) auto; }
+    #watchlist .sub { margin-top:0; }
+    .card { padding:16px; border-radius:10px; }
+    .tab-page .card h2 { color:#c7d8ee; }
+    .command-card { border-color:#274451; background:linear-gradient(125deg,rgba(17,56,69,.35),transparent),var(--panel); }
+    .command-card .metric strong { font-size:clamp(17px,1.6vw,23px); }
+    #action { margin:14px 0 18px; line-height:1; }
+    #reason, #readiness, .metric, .model-note, .sub, .why-list, .timeline { overflow-wrap:anywhere; }
+    .links { margin-top:14px; }
+    .links button { color:var(--cyan); }
+    .chart-card canvas { height:clamp(200px,25vh,350px); }
+    .legend { display:inline-flex; align-items:center; gap:6px; margin:5px 16px 0 0; }
+    .legend::before { content:''; width:14px; height:3px; background:var(--green); }
+    .legend.vwap::before { background:var(--cyan); }
+    .legend.bull::before { background:var(--yellow); }
+    .legend.bear::before { background:var(--red); }
+    .legend.spot::before { background:#fb923c; }
+    .legend.vol::before { background:#3b60ce; }
+    .planning-row { align-items:start; }
+    .planning-row .best-contract-card { grid-row:span 2; }
+    .planning-row .planning-read-card { grid-column:1 / -1; min-height:0; }
+    .planning-row .metric-grid { grid-template-columns:minmax(0,1fr); }
+    .planning-row .metric strong { font-size:19px; }
+    .map-card.bearish-map .trade-rail { background:linear-gradient(90deg,rgba(34,197,94,.27),rgba(250,204,21,.16),rgba(239,68,68,.30)); }
+    .bearish-map .map-end-label.left { color:#bbf7d0; }
+    .bearish-map .map-end-label.right { color:#fecdd3; }
+    .selector-grid { grid-template-columns:minmax(200px,1.7fr) minmax(90px,.65fr) minmax(90px,.65fr) 1fr repeat(5,auto); }
+    #settingsDetails .selector-grid { grid-template-columns:repeat(4,minmax(0,1fr)) auto; margin:16px 0; }
+    .selector-grid input[data-edited], .planning-control-grid input[data-edited] { border-color:#ceaa41; }
+    #settingsState { color:var(--yellow); }
+    .field label, .planning-control-grid label { font-size:12px; }
+    #diagnosticsRaw { padding:16px; white-space:pre-wrap; overflow-wrap:anywhere; max-height:55vh; overflow:auto; }
+    #diagnosticsKv { margin-bottom:16px; grid-template-columns:minmax(124px,1fr) minmax(0,4fr); }
+    details > summary { color:var(--cyan); font-size:16px; font-weight:680; }
+    .toast-stack { max-width:min(360px,calc(100vw - 24px)); }
+    @media (max-width:1320px) {
+      .masthead { gap:8px; }
+      .masthead .topline { order:3; width:100%; }
+      .selector-grid { grid-template-columns:repeat(3,minmax(0,1fr)); }
+      .selector-guide { grid-template-columns:repeat(2,minmax(0,1fr)); }
+      .map-levels { grid-template-columns:repeat(4,minmax(0,1fr)); }
+      .tabs button { padding-inline:12px; }
+    }
+    @media (max-width:1050px) {
+      .planning-row, .reference-row, #settingsDetails .selector-grid { grid-template-columns:repeat(2,minmax(0,1fr)); }
+      .planning-row > .card { grid-column:auto; }
+      .reference-row > :last-child, .planning-row > .planning-read-card { grid-column:1/-1; }
+      .journal-grid { grid-template-columns:minmax(0,1fr); }
+      .tabs { gap:2px; }
+      .tabs button { font-size:13px; padding:10px 11px; }
+    }
+    @media (max-width:760px) {
+      header { padding:0 10px; }
+      main { padding:10px; }
+      .masthead { padding:8px 0 4px; }
+      .masthead .topline { flex-wrap:nowrap; font-size:10px; overflow-x:auto; white-space:nowrap; }
+      .pill { padding:4px 5px; }
+      .app-label { font-size:13px; }
+      .toolbar { justify-content:stretch; width:100%; }
+      .toolbar button { flex:1; white-space:nowrap; padding:7px 4px; }
+      .overview-grid, .reference-row, .planning-row, .mission-detail-grid, .trade-map { grid-template-columns:minmax(0,1fr); }
+      .map-levels, .selector-grid { grid-template-columns:repeat(2,minmax(0,1fr)); }
+      .selector-guide, #settingsDetails .selector-grid { grid-template-columns:minmax(0,1fr); }
+      .selector-grid > .field:first-child { grid-column:1/-1; }
+      .tabs button { padding:9px 11px; }
+      #positionStrip { font-size:12px; gap:4px 10px; padding:7px; }
+      .card { padding:12px; }
+      .planning-row .best-contract-card { grid-row:auto; }
+      .table-wrap { max-width:100%; }
+      .mission-card .metric-grid, #positionsSummary { grid-template-columns:minmax(0,1fr); }
+      .section-heading { align-items:center; flex-wrap:wrap; }
+      .timeline-row { grid-template-columns:1fr 1fr; }
+      .why-row { grid-template-columns:72px minmax(0,1fr); }
+      .why-status { grid-column:2; text-align:left; white-space:normal; }
+      .chart-card canvas { height:155px; }
+      .field label { line-height:1.25; }
+      .planning-actions { grid-template-columns:minmax(0,1fr); }
+      .map-end-label, .line-text { display:none; }
+      .trade-rail { height:68px; }
+      .tabs { padding-top:4px; }
+    }
+    @media (max-width:760px) {
+      .tabs button { min-width:auto; }
+      #runnerKv { grid-template-columns:repeat(2,minmax(0,1fr)); }
+      .toolbar { flex-wrap:nowrap; overflow-x:auto; }
+      .toolbar button { font-size:11px; padding-inline:8px; }
+      .app-label { font-size:11px; }
+      #planSection, #contextSection, #optionsDetails, #diagnosticsDetails { scroll-margin-top:240px; }
+      .brief-copy { font-size:12px; padding:10px; }
+    }
+    @media (max-height:520px) { header { position:static; } }
   </style>
 </head>
 <body>
   <header>
-    <div>
-      <h1>SLV Command Center · Astra <span id="engineVersion">V2</span></h1>
+    <div class="masthead">
+      <h1><svg width="30" height="30" viewBox="0 0 32 32" aria-hidden="true">
+        <path d="M2 26L15 4h2l13 22h-6L16 12 8 26Z" fill="currentColor"/>
+        <path d="m10 24 8-6 5 5 7-11" fill="none" stroke="#effaff" stroke-width="2.3"/>
+      </svg>Astra <span class="app-label">SLV Command Center</span> <span id="engineVersion">V2.3.0</span></h1>
       <div class="topline">
         <span class="pill"><span class="dot" id="liveDot"></span><span id="liveStatus">Offline</span></span>
         <span class="pill" id="marketStatus">Market -</span>
         <span class="pill" id="lastUpdate">Last -</span>
         <span class="pill" id="qualityPill">Data -</span>
       </div>
+      <div class="toolbar">
+        <button id="refreshBtn">Refresh</button>
+        <button id="startLiveBtn" class="primary">Start Live</button>
+        <button id="stopLiveBtn">Stop Live</button>
+        <button id="alertsBtn" aria-pressed="true">Alerts on</button>
+        <button id="diagnosticsBtn">Diagnostics</button>
+      </div>
     </div>
-    <div class="toolbar">
-      <button id="refreshBtn">Refresh</button>
-      <button id="startLiveBtn">Start Live</button>
-      <button id="stopLiveBtn">Stop Live</button>
-      <button id="alertsBtn">Alerts</button>
-      <button id="journalBtn">Journal</button>
-      <button id="settingsBtn">Settings</button>
-      <button id="diagnosticsBtn">Diagnostics</button>
-    </div>
+    <button id="positionStrip" hidden title="Open Positions">
+      <span id="stripSource"></span><strong id="stripContract"></strong>
+      <span id="stripPnl"></span><strong id="stripAction"></strong>
+      <span id="stripQuote"></span><span class="strip-link">Position →</span>
+    </button>
+    <nav role="tablist" aria-label="Trading workspace" class="tabs">
+      <button type="button" id="positionsBtn" role="tab" aria-controls="positionsPanel" aria-selected="false" tabindex="-1">Position</button>
+      <button type="button" id="planningBtn" role="tab" aria-controls="planningPanel" aria-selected="true" tabindex="0">Play Finder</button>
+      <button type="button" id="briefBtn" role="tab" aria-controls="briefPanel" aria-selected="false" tabindex="-1">Brief</button>
+      <button type="button" id="journalBtn" role="tab" aria-controls="journalPanel" aria-selected="false" tabindex="-1">Journal</button>
+      <button type="button" id="settingsBtn" role="tab" aria-controls="settingsPanel" aria-selected="false" tabindex="-1">Settings</button>
+    </nav>
   </header>
 
   <main class="cockpit">
-    <section class="desk-primary">
-      <article class="card map-card">
+    <section id="positionsPanel" class="tab-page" role="tabpanel" aria-labelledby="positionsBtn" tabindex="0" hidden>
+      <article class="card map-card" id="planMapCard">
         <h2 id="planMapTitle">Selected Plan</h2>
         <div class="battle-gauge">
           <span class="marker" id="bearMarker"></span>
@@ -264,31 +364,8 @@
         <div class="trade-map" id="tradeMap"></div>
         <div class="map-levels" id="battleKv"></div>
       </article>
-
-      <article class="card market-card">
-        <h2>Market Snapshot</h2>
-        <div class="price-grid">
-          <div class="price-box"><label>Silver</label><strong id="silverPrice">-</strong><div class="sub" id="silverMeta">-</div></div>
-          <div class="price-box"><label>SLV</label><strong id="slvPrice">-</strong><div class="sub" id="slvMeta">-</div></div>
-        </div>
-        <div class="kv" id="marketKv" style="margin-top:10px"></div>
-      </article>
-
-      <article class="card command-card">
-        <h2>Suggested Trade</h2>
-        <div id="action" class="action-label neutral">WAIT</div>
-        <div class="progress-row"><span title="Rule score out of 100. Win rates are measured separately in the Journal.">Signal score</span><span class="bar" id="confidenceBar"><span></span></span><strong id="confidence">-</strong></div>
-        <div class="metric-grid">
-          <div class="metric"><span>Active Setup</span><strong id="activeSetup">-</strong></div>
-          <div class="metric"><span>Bullish Call</span><strong id="bullishCall">-</strong></div>
-          <div class="metric"><span>Bearish Put</span><strong id="bearishPut">-</strong></div>
-          <div class="metric"><span>No Trade</span><strong id="noTrade">-</strong></div>
-        </div>
-        <div class="reason" id="reason">Waiting for data.</div>
-      </article>
-
       <article class="card mission-card">
-        <h2>Position Mission Control</h2>
+        <h2>Position monitor</h2>
         <div class="metric-grid">
           <div class="metric"><span>Position</span><strong id="mcMode">-</strong></div>
           <div class="metric"><span>Signal</span><strong id="mcSignal">-</strong></div>
@@ -300,35 +377,59 @@
             <div class="kv" id="mcKv"></div>
           </div>
           <div class="mission-panel ai-review-panel">
-            <h3>AI Review</h3>
+            <h3>Decision &amp; rules</h3>
             <div class="reason" id="mcReason">Waiting for active tastytrade position.</div>
             <div class="sub" id="positionRules">Position rules activate only for open tastytrade positions.</div>
           </div>
         </div>
       </article>
-
-    </section>
-
-    <section class="section-block">
-      <div class="section-heading">
-        <h2>Current Position Monitor</h2>
-        <p class="sub">Live tastytrade positions, current P/L, and hold/trim/exit management.</p>
-      </div>
-      <div class="position-row">
-        <article class="card compact positions-card">
-          <h2>Tastytrade Positions</h2>
+      <article class="card">
+        <h2>Runner protection</h2>
+        <div class="sub" id="runnerStatus"></div>
+        <div class="kv" id="runnerKv"></div>
+      </article>
+      <article class="card compact positions-card">
+          <h2>Broker positions</h2>
           <div class="button-row"><button id="refreshPositionsBtn">Refresh Positions</button><button id="defaultPositionBtn">Default Largest</button></div>
           <div id="positionsSummary" class="metric-grid" style="margin:10px 0"></div>
           <div class="sub" id="positionsStatus"></div>
           <div class="table-wrap"><table id="positionsTable"></table></div>
         </article>
-      </div>
+      <article class="card chart-card">
+        <h2>Intraday SLV</h2>
+        <canvas id="chart" width="1500" height="330"></canvas>
+        <div class="sub"><span class="legend slv">SLV</span><span class="legend vwap">VWAP</span><span class="legend bull">Bull trigger</span><span class="legend bear">Bear trigger</span><span class="legend spot">Silver · scaled</span><span class="legend vol">Volume</span></div>
+      </article>
     </section>
 
-    <section class="section-block">
-      <div class="section-heading">
+    <section id="planningPanel" class="tab-page" role="tabpanel" aria-labelledby="planningBtn" tabindex="0">
+      <div class="overview-grid">
+      <article class="card command-card">
+        <h2 id="commandHeading">Suggested trade</h2>
+        <div aria-live="polite" id="action" class="action-label neutral">WAIT</div>
+        <div class="progress-row"><span title="Rule score out of 100. Win rates are measured separately in the Journal.">Signal score</span><span class="bar" id="confidenceBar"><span></span></span><strong id="confidence">-</strong></div>
+        <div class="metric-grid">
+          <div class="metric"><span>Active Setup</span><strong id="activeSetup">-</strong></div>
+          <div class="metric"><span>Bullish Call</span><strong id="bullishCall">-</strong></div>
+          <div class="metric"><span>Bearish Put</span><strong id="bearishPut">-</strong></div>
+          <div class="metric"><span>No Trade</span><strong id="noTrade">-</strong></div>
+        </div>
+        <div class="reason" id="reason">Waiting for data.</div>
+        <div class="sub" id="readiness"></div>
+        <div class="button-row links"><button id="openFinder">View candidate →</button><button id="openContext">Why this signal?</button><button id="openChain">Options Chain →</button></div>
+      </article>
+      <article class="card market-card">
+        <h2>Market Snapshot</h2>
+        <div class="price-grid">
+          <div class="price-box"><label>Silver</label><strong id="silverPrice">-</strong><div class="sub" id="silverMeta">-</div></div>
+          <div class="price-box"><label>SLV</label><strong id="slvPrice">-</strong><div class="sub" id="slvMeta">-</div></div>
+        </div>
+        <div class="kv" id="marketKv" style="margin-top:10px"></div>
+      </article>
+      </div>
+      <div class="section-heading" id="planSection">
         <h2>Planning Lab</h2>
-        <p class="sub">Hypothetical next trade only. Active position trim/exit decisions stay above.</p>
+        <span class="sub">Select a contract in Options Chain to model its price and risk.</span>
       </div>
       <div class="planning-row">
         <article class="card compact best-contract-card">
@@ -342,11 +443,11 @@
           <div class="progress-row"><span>Timing</span><span class="bar" id="entryTimingBar"><span></span></span><strong id="entryTiming">-</strong></div>
           <div class="kv" id="bestContractKv" style="margin-top:8px"></div>
           <div class="sub" id="bestContractReason">Waiting for option-chain recommendation.</div>
-          <h3 class="micro-heading">V2 Entry Context</h3><div class="kv" id="entryContextKv"></div>
+          <h3 class="micro-heading">Entry context</h3><div class="kv" id="entryContextKv"></div>
         </article>
         <article class="card trade-plan-card">
           <h2>2. Plan Assumptions</h2>
-          <p class="plan-scope">This models a possible new trade. It does not place an order and it does not change current tastytrade position management.</p>
+          <p class="plan-scope">Model a new trade here. Open positions stay in Positions. All entries are paper only.</p>
           <div class="planning-control-grid">
             <label>Contracts
               <input id="contractsInput" type="number" min="1" step="1">
@@ -378,110 +479,210 @@
           <div id="scoreBreakdown"></div>
         </article>
         <article class="card compact odds-card">
-          <h2>5. Estimated Touch by Expiry</h2>
+          <h2>5. Touch by expiry</h2>
           <p class="sub">This model assumes constant IV and zero net carry. It estimates whether SLV touches each level at any time, even after crossing a stop. Trade win rates are tracked separately.</p>
           <div id="oddsBars"></div>
         </article>
         <article class="card compact planning-read-card">
-          <h2>6. Planning Desk Read</h2>
+          <h2>6. Plan summary</h2>
           <div class="reason" id="planningBrain">Waiting for selected or recommended contract.</div>
         </article>
       </div>
-    </section>
-
-    <section class="reference-row">
-      <article class="card">
-        <h2>Market Health</h2>
-        <div id="healthMeters"></div>
-        <div class="kv" id="flowKv" style="margin-top:10px"></div>
-      </article>
-      <article class="card">
-        <h2>Strategy Scores</h2>
-        <div id="strategyBars"></div>
-      </article>
-      <article class="card">
-        <h2>Watchlist</h2>
-        <div id="watchlist"></div>
-      </article>
-    </section>
-
-    <details id="optionsDetails" open>
-      <summary>Options Chain and Projection</summary>
-      <div class="details-body">
-        <div class="selector-grid">
-          <div class="field"><label>Expiration</label><select id="expirationSelect"></select></div>
-          <div class="field"><label>Call / Put</label><select id="typeSelect"><option value="C">Calls</option><option value="P">Puts</option></select></div>
-          <div class="field"><label>Strike</label><select id="strikeSelect"></select></div>
-          <div class="field"><label>Entry override - planning only</label><input id="entryOverrideInput" type="number" step="any" placeholder="blank = quoted mid"><div class="field-help" id="entryOverrideStatus">Blank uses the selected option's quoted mid.</div></div>
-          <button id="refreshChainBtn" title="Reload the SLV option chain from Tastytrade.">Refresh Chain</button>
-          <button id="autoAtmBtn" title="Choose the strike closest to current SLV for the selected expiration/type.">Auto ATM</button>
-          <button id="autoBestBtn" title="Pick the highest-ranked planning contract from the Best Contracts table.">Best Trade</button>
-          <button id="selectContractBtn" title="Lock the expiration, call/put, and strike currently shown in the dropdowns.">Select Contract</button>
-          <button id="savePlanBtn" title="Save contract size and entry override for projections only. This does not place an order.">Save Plan</button>
-        </div>
-        <div class="selector-guide">
-          <div class="guide-item"><strong>Contract picker</strong><span>Expiration, Call/Put, and Strike choose the planning contract. This does not place an order.</span></div>
-          <div class="guide-item"><strong>Entry override</strong><span>Optional fill price for modeling risk/reward and P/L. Leave blank to use the quoted option mid.</span></div>
-          <div class="guide-item"><strong>Auto buttons</strong><span>Auto ATM picks the nearest strike. Best Trade selects the highest-ranked contract from the table.</span></div>
-          <div class="guide-item"><strong>Save Plan</strong><span>Saves the override and size for projections. Live position management still uses Tastytrade position data.</span></div>
-        </div>
-        <div style="margin-top:12px">
-          <article class="card compact">
-            <h2>Best Contracts</h2>
-            <div class="table-wrap"><table class="clickable" id="contractComparisonTable"></table></div>
+      <div id="contextSection" class="tab-page">
+        <div class="reference-row">
+          <article class="card">
+            <h2>Market Health</h2>
+            <div id="healthMeters"></div>
+            <div class="kv" id="flowKv" style="margin-top:10px"></div>
+          </article>
+          <article class="card">
+            <h2>Strategy Scores</h2>
+            <div id="strategyBars"></div>
+          </article>
+          <article class="card">
+            <h2>Watchlist</h2>
+            <div id="watchlist"></div>
           </article>
         </div>
-        <div class="sub" id="chainStatus" style="margin:10px 0">Option chain loading.</div>
-        <div class="table-wrap"><table class="clickable" id="strikeTable"></table></div>
-        <div style="margin-top:12px">
-          <article class="card compact"><h2>Option Projection - Planning Size</h2><div class="sub" id="projectionScope" style="margin-bottom:8px"></div><div class="table-wrap"><table id="projectionTable"></table></div></article>
-        </div>
+          <article class="card why-card">
+            <h2>Signal rationale</h2>
+            <div class="why-list" id="whyList"></div>
+          </article>
       </div>
-    </details>
+      <details id="optionsDetails" open>
+        <summary>Options chain &amp; projections</summary>
+        <div class="details-body">
+          <div class="selector-grid">
+            <div class="field"><label for="expirationSelect">Expiration</label><select id="expirationSelect"></select></div>
+            <div class="field"><label for="typeSelect">Call / Put</label><select id="typeSelect"><option value="C">Calls</option><option value="P">Puts</option></select></div>
+            <div class="field"><label for="strikeSelect">Strike</label><select id="strikeSelect"></select></div>
+            <div class="field"><label for="entryOverrideInput">Entry override - planning only</label><input id="entryOverrideInput" type="number" step="any" placeholder="blank = quoted mid"><div class="field-help" id="entryOverrideStatus">Blank uses the selected option's quoted mid.</div></div>
+            <button id="refreshChainBtn" title="Reload the SLV option chain from Tastytrade.">Refresh Chain</button>
+            <button id="autoAtmBtn" title="Choose the strike closest to current SLV for the selected expiration/type.">Auto ATM</button>
+            <button id="autoBestBtn" title="Pick the highest-ranked planning contract from the Best Contracts table.">Best Trade</button>
+            <button id="selectContractBtn" title="Lock the expiration, call/put, and strike currently shown in the dropdowns.">Select Contract</button>
+            <button id="savePlanBtn" title="Save contract size and entry override for projections only. This does not place an order.">Save Plan</button>
+          </div>
+          <div class="button-row links"><button id="reviewPlan">Review in Play Finder →</button><span class="sub" id="chainSelection"></span></div>
+          <div class="selector-guide">
+            <div class="guide-item"><strong>Contract picker</strong><span>Expiration, Call/Put, and Strike choose the planning contract. This does not place an order.</span></div>
+            <div class="guide-item"><strong>Entry override</strong><span>Optional fill price for modeling risk/reward and P/L. Leave blank to use the quoted option mid.</span></div>
+            <div class="guide-item"><strong>Auto buttons</strong><span>Auto ATM picks the nearest strike. Best Trade selects the highest-ranked contract from the table.</span></div>
+            <div class="guide-item"><strong>Save Plan</strong><span>Saves the override and size for projections. Live position management still uses Tastytrade position data.</span></div>
+          </div>
+          <div style="margin-top:12px">
+            <article class="card compact">
+              <h2>Best Contracts</h2>
+              <div class="table-wrap"><table class="clickable" id="contractComparisonTable"></table></div>
+            </article>
+          </div>
+          <div class="sub" id="chainStatus" style="margin:10px 0">Option chain loading.</div>
+          <div class="table-wrap"><table class="clickable" id="strikeTable"></table></div>
+          <div style="margin-top:12px">
+            <article class="card compact"><h2>Option projections</h2><div class="sub" id="projectionScope" style="margin-bottom:8px"></div><div class="table-wrap"><table id="projectionTable"></table></div></article>
+          </div>
+        </div>
+      </details>
+    </section>
 
-    <section class="desk-support">
-      <article class="card why-card">
-        <h2>Why</h2>
-        <div class="why-list" id="whyList"></div>
+    <section id="briefPanel" class="tab-page" role="tabpanel" aria-labelledby="briefBtn" tabindex="0" hidden>
+      <article class="card">
+        <div class="section-heading">
+          <h2>Trading brief</h2>
+          <div class="button-row"><label for="briefType">Brief Type</label>
+            <select id="briefType">
+              <option>Morning</option><option>Opening Range</option><option selected>Intraday</option>
+              <option>Power Hour</option><option>End of Day</option><option>Position</option>
+              <option>Post Trade</option><option>Tomorrow Prep</option>
+            </select>
+            <button class="primary" id="generateBrief">Generate Brief</button>
+          </div>
+        </div>
+        <div class="button-row links">
+          <button id="briefEod">End-of-Day</button>
+          <button id="briefTomorrow">Tomorrow Prep</button>
+          <button id="briefReview">Post-Trade</button>
+        </div>
+        <p id="briefStatus" class="sub" role="status">Choose a brief type to summarize the current market and trading data.</p>
+        <h3 id="briefTitle" class="micro-heading"></h3>
+        <pre id="briefBody" class="brief-copy">Your generated brief will appear here.</pre>
+        <div class="button-row">
+          <button id="copyQuant" disabled>Copy Quant Brief</button>
+          <button id="copyPackage" disabled>Copy ChatGPT Package</button>
+          <button id="saveBrief" disabled>Save Brief to Journal</button>
+        </div>
+        <p class="sub">Copy places text on this device’s clipboard. Review the package before sharing it.</p>
+        <details id="briefPreview" hidden>
+          <summary>Preview copy text</summary>
+          <h3 class="micro-heading">Quant brief</h3><pre class="brief-copy" id="briefQuant"></pre>
+          <h3 class="micro-heading">ChatGPT package</h3><pre class="brief-copy" id="briefPrompt"></pre>
+        </details>
+      </article>
+
+    </section>
+
+    <section id="journalPanel" class="tab-page" role="tabpanel" aria-labelledby="journalBtn" tabindex="0" hidden>
+      <article class="card" id="actualJournal">
+        <div class="section-heading">
+          <h2>Trade journal</h2>
+          <div class="button-row">
+            <button type="button" id="reloadActualBtn">Refresh journal</button>
+            <button type="button" id="syncActualBtn">Sync broker fills</button>
+          </div>
+        </div>
+        <p id="actualStatus" class="sub" role="status">Record filled SLV options here. Journal entries never send orders.</p>
+        <p id="actualNotice" class="sub"></p>
+        <h3 class="micro-heading">Open trades</h3>
+        <div class="table-wrap"><table id="actualOpen"></table></div>
+        <h3 class="micro-heading">Completed trades</h3>
+        <div class="table-wrap"><table id="actualClosed"></table></div>
+        <h3 class="micro-heading">Record a fill or review a trade</h3>
+        <form id="actualForm">
+          <div class="selector-grid" style="grid-template-columns:repeat(auto-fit,minmax(min(100%,172px),1fr));margin-bottom:12px">
+            <div class="field"><label for="actualAction">Journal event</label><select id="actualAction">
+              <option value="START">Start trade</option>
+              <option value="BUY_FILL">Add buy fill</option>
+              <option value="SCALE_OUT">Record partial sale</option>
+              <option value="CLOSE">Close trade</option>
+              <option value="NOTE">Note or post-trade review</option>
+            </select></div>
+            <div class="field" id="actualTradeWrap" hidden><label for="actualTrade">Trade</label><select id="actualTrade"></select></div>
+            <div class="field" id="actualSymbolWrap"><label for="actualSymbol">Option symbol</label><input id="actualSymbol" maxlength="120" placeholder="Expiration, strike and side" autocomplete="off"></div>
+            <div class="field" id="actualTypeWrap"><label for="actualType">Instrument</label><select id="actualType"><option value="CALL">Call</option><option value="PUT">Put</option><option value="PUT_SPREAD">Put spread</option></select></div>
+            <div class="field" id="actualStrategyWrap"><label for="actualStrategy">Strategy</label><input id="actualStrategy" maxlength="150" placeholder="Setup or thesis"></div>
+            <div class="field" id="actualGradeWrap" hidden><label for="actualGrade">Review grade</label><input id="actualGrade" maxlength="40" placeholder="A, B, C…"></div>
+            <div class="field" id="actualQtyWrap"><label for="actualQty">Contracts filled</label><input id="actualQty" type="number" min="1" step="1"></div>
+            <div class="field" id="actualPriceWrap"><label for="actualPrice">Fill price per share ($)</label><input id="actualPrice" type="number" min="0" step="any"></div>
+            <div class="field" id="actualFeeWrap"><label for="actualFee">Total fees for fill ($)</label><input id="actualFee" placeholder="Blank if unknown" type="number" min="0" step="any"></div>
+            <div class="field" id="actualTimeWrap"><label for="actualTime">Event time · local, blank for now</label><input id="actualTime" type="datetime-local" step="1"></div>
+          </div>
+          <div class="field"><label for="actualNote">Notes and post-trade review</label>
+            <textarea id="actualNote" maxlength="2000" rows="2" style="width:100%;resize:vertical;font:inherit;background:var(--panel-2);color:var(--text);border:1px solid var(--line);border-radius:6px;padding:8px" placeholder="What confirmed the entry? Why did you exit? What would you change?"></textarea>
+          </div>
+          <div class="button-row" style="margin-top:10px">
+            <button id="recordActualBtn" type="submit" class="primary">Save journal entry</button>
+            <span class="sub" id="actualHint"></span>
+          </div>
+        </form>
+        <h3 class="micro-heading">Fills, scale-outs and notes · Eastern time</h3>
+        <div class="table-wrap"><table id="actualFills"></table></div>
+      </article>
+
+      <details id="timelineDetails" open>
+        <summary>Paper journal</summary>
+        <div class="details-body">
+          <div class="section-heading">
+            <h2>Signal history</h2>
+            <div class="button-row"><label for="journalHorizon">Outcome</label>
+              <select id="journalHorizon">
+                <option value="30m">30 min</option><option value="60m">60 min</option>
+                <option value="Entry close">Entry close</option><option value="Expiry close">Expiry close</option>
+              </select>
+            </div>
+          </div>
+          <p class="sub">Simulated entry ask to observed bid, net of configured fees. Plan totals use the size saved at signal time. Times are Eastern.</p>
+          <div class="table-wrap"><table id="paperLedger"></table></div>
+          <div class="journal-grid">
+            <article class="card compact"><h2>Trade Timeline</h2><div class="timeline" id="timeline"></div></article>
+            <article class="card compact"><h2>Paper results</h2><div id="backtest"></div></article>
+          </div>
+          <h3 class="micro-heading">Saved snapshots</h3>
+          <div class="table-wrap"><table id="snapshotTable"></table></div>
+        </div>
+      </details>
+      <article class="card">
+        <h2>Saved briefs</h2>
+        <div id="savedBriefs"></div>
       </article>
     </section>
 
-    <details id="timelineDetails">
-      <summary>Trade Timeline and Stats</summary>
-      <div class="details-body">
-        <div class="row-2" style="grid-template-columns: 1.1fr .9fr;">
-          <article class="card compact"><h2>Trade Timeline</h2><div class="timeline" id="timeline"></div></article>
-          <article class="card compact"><h2>Paper results</h2><div id="backtest"></div></article>
+    <section id="settingsPanel" class="tab-page" role="tabpanel" aria-labelledby="settingsBtn" tabindex="0" hidden>
+      <article class="card">
+        <h2>Order execution</h2>
+        <p class="sub">Place, change and cancel orders in Tastytrade. Astra provides analysis, position monitoring and a trade journal. Start Live connects market data.</p>
+      </article>
+      <details id="settingsDetails" open>
+        <summary>Model settings</summary>
+        <div class="details-body">
+          <p class="sub">Silver bounds flag unusual spot prices. The round-trip fee applies to new paper entries only.</p>
+          <div class="selector-grid">
+            <div class="field"><label for="optionSymbolInput">Option symbol override</label><input id="optionSymbolInput" type="text"></div>
+            <div class="field"><label for="silverMinInput">Expected silver min</label><input id="silverMinInput" type="number" step="any"></div>
+            <div class="field"><label for="silverMaxInput">Expected silver max</label><input id="silverMaxInput" type="number" step="any"></div>
+            <div class="field"><label for="feeInput">Round-trip fee per contract ($)</label><input id="feeInput" type="number" step="0.01" min="0"></div>
+            <button id="saveSettingsBtn">Save Settings</button>
+          </div>
+          <div id="settingsState" class="sub" aria-live="polite"></div>
         </div>
-      </div>
-    </details>
-
-    <article class="card chart-card">
-      <h2>SLV Chart</h2>
-      <canvas id="chart" width="1500" height="330"></canvas>
-      <div class="sub">Local intraday snapshots with VWAP, bull trigger, bear trigger, opening range, volume bars, and silver overlay when valid.</div>
-    </article>
-
-    <details id="settingsDetails">
-      <summary>Settings</summary>
-      <div class="details-body">
-        <div class="selector-grid">
-          <div class="field"><label>Option symbol override</label><input id="optionSymbolInput" type="text"></div>
-          <div class="field"><label>Expected silver min</label><input id="silverMinInput" type="number" step="any"></div>
-          <div class="field"><label>Expected silver max</label><input id="silverMaxInput" type="number" step="any"></div>
-          <div class="field"><label for="feeInput">Round-trip fee per contract ($)</label><input id="feeInput" type="number" step="0.01" min="0"></div>
-          <button id="saveSettingsBtn">Save Settings</button>
+      </details>
+      <details id="diagnosticsDetails">
+        <summary>Feed diagnostics</summary>
+        <div class="details-body">
+          <div class="kv" id="diagnosticsKv"></div>
+          <details><summary>Technical details</summary><pre id="diagnosticsRaw"></pre></details>
         </div>
-      </div>
-    </details>
-
-    <details id="diagnosticsDetails">
-      <summary>Diagnostics</summary>
-      <div class="details-body">
-        <div class="kv" id="diagnosticsKv"></div>
-        <pre id="diagnosticsRaw"></pre>
-      </div>
-    </details>
+      </details>
+    </section>
   </main>
 
   <div class="toast-stack" id="toastStack"></div>
@@ -509,7 +710,102 @@
     let previousAlertState = null;
     let alertsEnabled = true;
 
-    document.getElementById('optionsDetails').open = true;
+    const tabs = ['positions', 'planning', 'brief', 'journal', 'settings'];
+    const tabStorage = 'astra.slv.activeTab';
+    let explicitTab = false;
+    let initialPositionChecked = false;
+    function showTab(name, manual = true) {
+      if (!tabs.includes(name)) return;
+      for (const id of tabs) {
+        const selected = id === name;
+        const button = document.getElementById(id + 'Btn');
+        button.setAttribute('aria-selected', String(selected));
+        button.tabIndex = selected ? 0 : -1;
+        document.getElementById(id + 'Panel').hidden = !selected;
+      }
+      const details = document.getElementById(name === 'journal' ? 'timelineDetails' : name + 'Details');
+      if (details) details.open = true;
+      const target = document.getElementById(name + 'Btn');
+      if (manual) {
+        explicitTab = true;
+        try { window.localStorage.setItem(tabStorage, name); } catch {}
+        target.focus({preventScroll:true});
+        window.scrollTo(0,0);
+      }
+      target.scrollIntoView({block:'nearest',inline:'nearest'});
+      if (name === 'journal') refreshRealJournal();
+    }
+    tabs.forEach((name,i) => {
+      bind(name + 'Btn', () => showTab(name));
+      bind(name + 'Btn', event => {
+        const next = {
+          ArrowRight:(i + 1) % tabs.length, ArrowLeft:(i + tabs.length - 1) % tabs.length,
+          Home:0, End:tabs.length - 1
+        }[event.key];
+        if (!Number.isInteger(next)) return;
+        event.preventDefault();
+        showTab(tabs[next]);
+      }, 'keydown');
+    });
+    let savedTab;
+    try { savedTab = window.localStorage.getItem(tabStorage); } catch {}
+    explicitTab = tabs.includes(savedTab);
+    function jumpToSection(id) {
+      const target = document.getElementById(id);
+      if (id.endsWith('Details')) target.open = true;
+      target.scrollIntoView({block:'start'});
+    }
+    bind('positionStrip', () => showTab('positions'));
+    bind('openFinder', () => jumpToSection('planSection'));
+    bind('openContext', () => jumpToSection('contextSection'));
+    bind('openChain', () => jumpToSection('optionsDetails'));
+    bind('reviewPlan', () => jumpToSection('planSection'));
+    bind('diagnosticsBtn', () => { showTab('settings'); jumpToSection('diagnosticsDetails'); });
+    bind('journalHorizon', () => renderJournal(TradeState), 'change');
+
+    function renderPositionStrip(state) {
+      const pm = state.signals.positionManagement || {};
+      const p = pm.position;
+      const active = Boolean(pm.active && p);
+      const paper = p?.source === 'tracked';
+      if (!initialPositionChecked) {
+        initialPositionChecked = true;
+        if (!explicitTab && active && p.source === 'tastytrade' && Math.abs(p.quantity) > 0) showTab('positions', false);
+      }
+      document.getElementById('positionStrip').hidden = !active;
+      const tracking = String(state.raw?.inputs?.trackPosition).toLowerCase() === 'true';
+      const trackButton = document.getElementById('trackPositionBtn');
+      trackButton.dataset.label = tracking ? 'Stop paper tracking' : 'Track Paper Plan';
+      if (!trackButton.disabled) trackButton.textContent = trackButton.dataset.label;
+      setText('commandHeading', active ? (paper ? 'Paper position' : 'Broker position') : 'Suggested trade');
+      setText('readiness', state.raw?.calculated?.sessionReadiness || '');
+      if (!active) return;
+      const leg = p.isOption ? [shortDate(p.expiration),money(p.strike),p.type === 'P' ? 'Put' : 'Call'].join(' ') : 'shares';
+      const symbols = state.raw?.live?.symbols || {};
+      const quote = symbols[p.streamerSymbol] || symbols[p.symbol] || {};
+      const age = Math.floor((Date.now() - Date.parse(quote.quoteAt || quote.tradeAt || '')) / 1000);
+      const verify = pm.signal === 'VERIFY' || !state.raw?.live?.connected || !(age >= -5 && age <= 45);
+      setText('stripSource', paper ? 'Paper' : 'Broker');
+      setText('stripContract', `${whole(p.quantity)} × SLV ${leg}`);
+      setText('stripPnl', verify ? 'P/L unverified' : 'P/L ' + money(p.pnl) + ' · ' + pct(p.returnPct));
+      setText('stripAction', verify ? 'VERIFY' : pm.signal || 'WAIT');
+      setText('stripQuote', verify ? 'Check broker quotes' : 'Quote ' + Math.max(0,age) + 's ago');
+      className('stripAction', actionClass(verify ? 'VERIFY' : pm.signal));
+      className('stripPnl', verify || !p.pnl ? '' : p.pnl > 0 ? 'bullish' : 'bearish');
+    }
+
+    const settingsInputs = ['optionSymbolInput','silverMinInput','silverMaxInput','feeInput'];
+    function editField(id) {
+      const el = document.getElementById(id);
+      if (el.value === el.dataset.stateValue && !el.validity?.badInput) delete el.dataset.edited;
+      else el.dataset.edited = 'yes';
+    }
+    function displayPendingSettings() {
+      setText('settingsState', settingsInputs.some(id => document.getElementById(id).dataset.edited)
+        ? 'Unsaved changes. Save Settings to apply.' : '');
+    }
+    for (const id of settingsInputs) bind(id, () => { editField(id); displayPendingSettings(); }, 'input');
+
 
     function subscribe(fn) { TradeState.subscribers.push(fn); }
     function emitTradeState() { TradeState.subscribers.forEach(fn => fn(TradeState)); }
@@ -518,19 +814,6 @@
     bind('startLiveBtn', () => runAction('startLiveBtn', '/api/live/start', {}, 'Live updates started'));
     bind('stopLiveBtn', () => runAction('stopLiveBtn', '/api/live/stop', {}, 'Live updates stopped'));
     bind('alertsBtn', toggleAlerts);
-    function openPanel(id) {
-      const panel = document.getElementById(id);
-      panel.open = true;
-      panel.scrollIntoView({ behavior:'smooth', block:'start' });
-    }
-    bind('journalBtn', () => openPanel('timelineDetails'));
-    bind('settingsBtn', () => openPanel('settingsDetails'));
-    bind('diagnosticsBtn', () => {
-      const details = document.getElementById('diagnosticsDetails');
-      details.open = !details.open;
-      if (details.open) details.scrollIntoView({ behavior: 'smooth', block: 'start' });
-      toast(`Diagnostics ${details.open ? 'opened' : 'closed'}`, 'success');
-    });
     bind('refreshChainBtn', () => runAction('refreshChainBtn', '/api/options/refresh', {}, 'Option chain refreshed'));
     bind('refreshPositionsBtn', () => runAction('refreshPositionsBtn', '/api/tastytrade/positions', {}, 'Positions refreshed'));
     bind('defaultPositionBtn', () => selectManagedPosition('', 'largest open SLV position', true));
@@ -552,13 +835,14 @@
         updateSize();
       }
     }, 'keydown');
-    bind('contractsInput', renderPlanningModel, 'input');
-    bind('contractsInput', updateSize, 'change');
+    bind('contractsInput', () => { editField('contractsInput'); renderPlanningModel(); }, 'input');
     bind('contractsInput', event => {
       if (event.target.value.trim() === '') event.target.value = event.target.dataset.stateValue || '1';
+      editField('contractsInput');
       renderPlanningModel();
     }, 'blur');
     bind('entryOverrideInput', () => {
+      editField('entryOverrideInput');
       renderEntryOverrideStatus(TradeState);
       renderPlanningModel();
     }, 'input');
@@ -584,13 +868,20 @@
       }
     }
 
-    async function runAction(buttonId, url, body = {}, success = 'Done') {
+    async function runAction(buttonId, url, body = {}, success = 'Done', saveFields = []) {
+      const draft = saveFields.map(id => [id, document.getElementById(id).value]);
       setLoading(buttonId, true);
       try {
         const res = await fetch(apiUrl(url), { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) });
         const data = await res.json();
         if (!res.ok || data.error) throw new Error(data.error || success);
+        // Leave a field dirty if the user changed it during the request.
+        for (const [id,value] of draft) {
+          const field = document.getElementById(id);
+          if (field.value === value) delete field.dataset.edited;
+        }
         setTradeState(data.payload || data, { source: url });
+        displayPendingSettings();
         toast(success, 'success');
       } catch (error) {
         toast(`Error: ${error.message}`, 'error');
@@ -710,6 +1001,7 @@
 
     function renderAll(state) {
       renderHeader(state);
+      renderPositionStrip(state);
       renderCommand(state);
       renderMarket(state);
       renderBattlefield(state);
@@ -732,6 +1024,7 @@
       renderPositionRules(state);
       renderTimeline(state);
       renderBacktest(state);
+      renderJournal(state);
       renderDiagnostics(state);
       drawChart(state);
     }
@@ -805,8 +1098,61 @@
       ]);
     }
 
+    function renderRunner(state) {
+      const pm = state.signals.positionManagement || {};
+      const levels = pm.levels || {};
+      const position = pm.position || {};
+      if (!pm.active || pm.signal === 'VERIFY' || !position.isOption || !(position.quantity > 0)) {
+        setText('runnerStatus', pm.signal === 'VERIFY' ? 'Check the position and current bid with your broker.' : 'Available for a monitored long option.');
+        renderPairs('runnerKv', []);
+        return;
+      }
+      const premium = position.bid;
+      const remaining = position.quantity;
+      const estimate = premium > 0 && position.entryPrice > 0 ? (premium - position.entryPrice) * remaining * (position.multiplier || 100) : null;
+      const runner = state.raw?.calculated?.runner || {};
+      const matched = runner.status === 'Matched' && position.source === 'tastytrade';
+      setText('runnerStatus', (runner.reason || '') + ' Gross estimates exclude fees and assume the displayed bid covers your remaining size.');
+      renderPairs('runnerKv', [
+        ...(matched ? [['Bought / sold',whole(runner.originalQty)+' / '+whole(runner.soldQty)],
+          ['Realized gross',money(runner.realized)],['Combined gross',money(runner.total)]] : []),
+        ['Remaining', whole(remaining)], ['Bid / entry', money(premium) + ' / ' + money(position.entryPrice)],
+        ['Open P/L at bid', money(matched ? runner.unrealized : estimate)], ['SLV invalidation', (pm.direction === 'bearish' ? '≥ ' : '≤ ') + money(levels.stopSLV)],
+        ['Option stop', money(levels.exitBelowOption)], ['Runner target', money(levels.runnerSLV) + ' SLV']
+      ]);
+    }
+
+    function positionMapRows(state,pm) {
+      const levels = pm.levels || {};
+      const rows = [
+        ['Stop',levels.stopSLV,'danger'],['VWAP',state.levels.vwap,'neutral'],['Current SLV',state.market.slv,'current'],
+        ['Trim 1',levels.trim1SLV,'target'],['Trim 2',levels.trim2SLV,'target'],['Runner',levels.runnerSLV,'runner']
+      ].filter(([,value]) => Number.isFinite(value));
+      const values = rows.map(row => row[1]);
+      const low = Math.min(...values), high = Math.max(...values);
+      return rows.map(([label,value,type]) => ({label,value,type,positionPct:100*(value-low)/Math.max(.01,high-low)}));
+    }
+
     function renderBattlefield(state) {
-      const l = state.levels;
+      renderRunner(state);
+      const pm = state.signals.positionManagement || {};
+      if (pm.active && pm.signal === 'VERIFY') {
+        // Use the trade and timestamp from the same quote. Never label saved
+        // levels or an input override as the current position map.
+        const trade = state.raw?.live?.symbols?.SLV;
+        const observed = trade?.last > 0 && Number.isFinite(Date.parse(trade.tradeAt));
+        setText('planMapTitle', 'Position levels unverified');
+        document.getElementById('battleKv').innerHTML = '';
+        document.getElementById('tradeMap').innerHTML = '<div class="sub" style="grid-column:1/-1">' +
+          (observed ? 'Last observed SLV ' + esc(money(trade.last)) + ' · ' + esc(journalDate(trade.tradeAt)) + ' ET. ' : '') +
+          'Verify the position and current quotes with your broker.</div>';
+        return;
+      }
+      const l = {...state.levels};
+      if (pm.active) {
+        const levels = pm.levels || {};
+        Object.assign(l, {stop:levels.stopSLV,trim1:levels.trim1SLV,trim2:levels.trim2SLV});
+      }
       positionGauge(state.market.slv, l.bearTrigger, l.bullTrigger);
       renderTradeMap(state);
       const battle = document.getElementById('battleKv');
@@ -826,8 +1172,11 @@
     }
 
     function renderTradeMap(state) {
-      setText('planMapTitle', `Breakout plan · ${contractLabel(state)}`);
-      const rows = state.signals.tradeMap || [];
+      const pm = state.signals.positionManagement || {};
+      const direction = pm.active ? pm.direction : state.signals.tradePlan?.direction;
+      className('planMapCard', 'card map-card' + (direction === 'bearish' ? ' bearish-map' : ''));
+      setText('planMapTitle', pm.active ? 'Position levels' : 'Plan preview · ' + contractLabel(state));
+      const rows = pm.active ? positionMapRows(state,pm) : state.signals.tradeMap || [];
       const map = document.getElementById('tradeMap');
       if (!map) return;
       if (!rows.length) {
@@ -871,7 +1220,7 @@
         setText('mcPnl', '-');
         renderPairs('mcKv', [
           ['Scope', 'Current/open tastytrade positions only'],
-          ['Planning', 'Use Planning Lab below for selected or future contracts']
+          ['Planning', 'Use Play Finder to model another contract']
         ]);
         setText('mcReason', 'No active tastytrade SLV option position detected. This panel stays focused on live hold, trim, exit, and roll decisions.');
         return;
@@ -937,7 +1286,7 @@
       ]);
       setText('bestContractReason', rec.reason || 'Waiting for option-chain recommendation.');
       const c = state.raw?.calculated || {};
-      setText('engineVersion', 'V'+(c.algorithmVersion || '2'));
+      setText('engineVersion', 'V'+(c.algorithmVersion || '2.3.0'));
       const macro = c.macro || {}, event = c.economicEvent || {}, vol = rec.volatilityContext || {};
       renderPairs('entryContextKv', [
         ['Macro backdrop', macro.bias || 'unknown'],
@@ -980,7 +1329,7 @@
     function planningEntryInfo(state) {
       const input = document.getElementById('entryOverrideInput');
       const inputFocused = document.activeElement === input;
-      const rawOverride = inputFocused ? input.value.trim() : state.raw?.inputs?.optionEntryOverride;
+      const rawOverride = inputFocused || input.dataset.edited ? input.value.trim() : state.raw?.inputs?.optionEntryOverride;
       const overrideValue = rawOverride === '' || rawOverride === null || rawOverride === undefined ? null : Number(rawOverride);
       const overrideActive = Number.isFinite(overrideValue) && overrideValue > 0;
       const liveMid = numberOrNullClient(state.option?.mid);
@@ -1017,7 +1366,8 @@
       const overrideHelp = info.overrideActive
         ? 'Clear Entry override and Save Plan to return to the quoted mid.'
         : 'Estimates use midpoints before fees and spread costs.';
-      const saveHint = size.dirty ? ' Apply Size to save this contract count.' : '';
+      const saveHint = (size.dirty ? ' Apply Size to save this contract count.' : '') +
+        (document.getElementById('entryOverrideInput').dataset.edited ? ' The entry override is unsaved.' : '');
       const dataNote = state.signals.optionProjection?.inputsCurrent ? '' : 'Price or Greeks may be stale. ';
       setText('planningAssumptionStatus', `${dataNote}Planning ${contracts} ${contracts === 1 ? 'contract' : 'contracts'} of ${contract} at ${money(info.entry)} (${source}). The modeled debit is ${money(debit)}.${saveHint} ${overrideHelp}`);
     }
@@ -1190,11 +1540,11 @@
       for (const [id,value] of [['optionSymbolInput',state.raw?.inputs?.optionSymbol || ''],
           ['silverMinInput',state.raw?.config?.expectedSilverMin ?? 45],['silverMaxInput',state.raw?.config?.expectedSilverMax ?? 75],
           ['feeInput',state.raw?.config?.paperRoundTripFee ?? 1]]) {
-        const input = document.getElementById(id);
-        if (!input.dataset.edited) syncInputValue(id,value);
-        input.oninput = () => input.dataset.edited = 'yes';
+        syncInputValue(id,value);
       }
       suppressSelectorEvents = false;
+      setText('chainSelection', pending?.staged && !selectedMatchesPending
+        ? 'Draft contract. Choose Select Contract to apply.' : 'Selected plan · ' + contractLabel(state));
       renderStrikeTable(state);
       if (pending?.staged && !selectedMatchesPending) {
         const stagedRow = currentSelectedRow();
@@ -1453,6 +1803,249 @@
       document.getElementById('timeline').innerHTML = rows.slice(-12).reverse().map(row => `<div class="timeline-row"><span>${new Date(row.timestamp).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}</span><strong>${esc(row.action)}</strong><span>${esc(row.activeSetup || 'Setup')} | SLV ${money(row.slvPrice)} | Trade ${scoreText(row.tradeScore)} | P/L ${money(row.positionPnl)}<div class="sub">${esc(row.reason || '')}</div></span><span>Mid ${money(row.selectedOptionMid)}</span></div>`).join('') || '<div class="sub">Timeline starts when signals change.</div>';
     }
 
+    const easternClock = new Intl.DateTimeFormat('en-US', {
+      timeZone:'America/New_York',month:'short',day:'numeric',hour:'numeric',minute:'2-digit'
+    });
+    function journalDate(value) {
+      const date = new Date(value);
+      return !missing(value) && Number.isFinite(date.getTime()) ? easternClock.format(date) : '—';
+    }
+    function journalTable(id, headers, rows, empty) {
+      const head = headers.map(label => '<th scope="col">' + esc(label) + '</th>').join('');
+      const body = rows.map(cells => '<tr>' + cells.map(value => '<td>' + esc(value ?? '—') + '</td>').join('') + '</tr>').join('');
+      document.getElementById(id).innerHTML = '<thead><tr>' + head + '</tr></thead><tbody>' +
+        (body || '<tr><td colspan="' + headers.length + '">' + esc(empty) + '</td></tr>') + '</tbody>';
+    }
+    function renderJournal(state) {
+      const calculated = state.raw?.calculated || {};
+      const horizon = document.getElementById('journalHorizon').value || '30m';
+      const entries = calculated.backtestReport?.journal || [];
+      journalTable('paperLedger',
+        ['Signal ET','Contract','Stage','Entry ask','Observed bid','Observed ET','Result','Fee','Net / contract','Plan size','Plan net','Engine'],
+        entries.map(row => {
+          const outcome = row.outcomes?.find(item => item.horizon === horizon) || (row.horizon === horizon ? row : {});
+          return [journalDate(row.time),row.label || row.symbol,row.stage,money(row.entryAsk),money(outcome.exitBid),
+            journalDate(outcome.exitTime),outcome.status,money(row.fee),money(outcome.netPerContract),row.planContracts,money(outcome.netPlan),row.version];
+        }), 'Qualified paper signals will appear here.');
+      journalTable('snapshotTable',
+        ['Time ET','Source','Silver','SLV','VWAP','Bull','Bear','Setup','Action','Score','Candidate','Decision','Data'],
+        [...(calculated.manualSnapshots || [])].reverse().map(row => [
+          journalDate(row.timestamp), row.source,money(row.silverPrice),money(row.slvPrice),money(row.vwap),money(row.bullTrigger),
+          money(row.bearTrigger),row.activeSetup,row.action,scoreText(row.tradeScore),row.recommendedContract,row.contractDecision,row.dataQuality
+        ]), 'Use Log Snapshot in Play Finder to save a market reading.');
+    }
+
+    let currentBrief = null;
+    let savingBrief = false;
+    let briefRequest = 0;
+    function briefControls(enabled) {
+      for (const id of ['copyQuant','copyPackage','saveBrief']) {
+        document.getElementById(id).disabled = !enabled || (id === 'saveBrief' && savingBrief);
+      }
+    }
+    async function generateBrief(type = document.getElementById('briefType').value) {
+      const request = ++briefRequest;
+      document.getElementById('briefType').value = type;
+      currentBrief = null;
+      briefControls(false);
+      setLoading('generateBrief', true);
+      setText('briefStatus', 'Preparing ' + type + ' brief…');
+      setText('briefTitle', '');
+      setText('briefBody', '');
+      document.getElementById('briefPreview').hidden = true;
+      try {
+        const response = await fetch(apiUrl('/api/brief?type=' + encodeURIComponent(type)));
+        const data = await response.json();
+        if (request !== briefRequest) return;
+        if (!response.ok || !data.text) throw new Error(data.error || 'Brief unavailable.');
+        currentBrief = {...data, quant:typeof data.quant === 'string' ? data.quant : JSON.stringify(data.quant, null, 2)};
+        setText('briefTitle', data.title);
+        setText('briefBody', data.text);
+        setText('briefQuant', currentBrief.quant);
+        setText('briefPrompt', data.prompt);
+        setText('briefStatus', 'Generated ' + journalDate(data.generatedAt) + ' ET. Generate again for a fresh snapshot.');
+        document.getElementById('briefPreview').hidden = false;
+        briefControls(true);
+      } catch (error) {
+        if (request === briefRequest) setText('briefStatus', 'Unable to generate brief. ' + error.message);
+      } finally {
+        if (request === briefRequest) setLoading('generateBrief', false);
+      }
+    }
+    async function copyBrief(field) {
+      const text = currentBrief?.[field];
+      if (typeof text !== 'string' || !text) return toast('Generate a brief first.', 'warn');
+      try {
+        await navigator.clipboard.writeText(text);
+        toast(field === 'prompt' ? 'ChatGPT package copied' : 'Quant brief copied', 'success');
+      } catch {
+        const preview = document.getElementById('briefPreview');
+        preview.open = true;
+        const block = document.getElementById(field === 'prompt' ? 'briefPrompt' : 'briefQuant');
+        const range = document.createRange();
+        range.selectNodeContents(block);
+        const selection = window.getSelection();
+        selection.removeAllRanges();
+        selection.addRange(range);
+        block.scrollIntoView({block:'center'});
+        toast('Text selected. Use Copy on your device.', 'warn');
+      }
+    }
+    async function saveCurrentBrief() {
+      if (!currentBrief || savingBrief) return;
+      const snapshot = currentBrief;
+      const {type, generatedAt, title, text} = snapshot;
+      let saved = false;
+      savingBrief = true;
+      setLoading('saveBrief', true);
+      try {
+        const response = await fetch(apiUrl('/api/brief/save'), {
+          method:'POST', headers:{'content-type':'application/json'}, body:JSON.stringify({type,generatedAt,title,text})
+        });
+        const data = await response.json();
+        if (!response.ok || !data.ok) throw new Error(data.error || 'Unable to save brief.');
+        saved = true;
+        renderSavedBriefs(data.journal);
+        toast('Saved to Journal', 'success');
+      } catch (error) {
+        toast(error.message, 'error');
+      } finally {
+        savingBrief = false;
+        setLoading('saveBrief', false);
+        document.getElementById('saveBrief').disabled = !currentBrief || (saved && snapshot === currentBrief);
+      }
+    }
+    function renderSavedBriefs(journal) {
+      const rows = journal?.savedBriefs || [];
+      document.getElementById('savedBriefs').innerHTML = rows.map(row =>
+        '<details><summary>' + esc(journalDate(row.generatedAt)) + ' ET · ' + esc(row.title || row.type) +
+        '</summary><pre class="brief-copy">' + esc(row.text) + '</pre></details>'
+      ).join('') || '<p class="sub">Use Save Brief to Journal in Brief to keep a snapshot.</p>';
+    }
+    bind('generateBrief', () => generateBrief());
+    bind('briefEod', () => generateBrief('End of Day'));
+    bind('briefTomorrow', () => generateBrief('Tomorrow Prep'));
+    bind('briefReview', () => generateBrief('Post Trade'));
+    bind('copyQuant', () => copyBrief('quant'));
+    bind('copyPackage', () => copyBrief('prompt'));
+    bind('saveBrief', saveCurrentBrief);
+
+    // The fill journal is independent of live positions and paper signals.
+    let journalTrades = [], journalBusy = false;
+    let pendingJournalEvent = null;
+    function actualField(name) { return document.getElementById('actual' + name); }
+    function selectedTrade() { return journalTrades.find(row => row.id === actualField('Trade').value); }
+
+    function actualMode() {
+      const action = actualField('Action').value, start = action === 'START', note = action === 'NOTE';
+      const eligible = journalTrades.filter(t => note || (t.source === 'Manual' && t.status !== 'Closed' &&
+        (action === 'BUY_FILL' || t.remaining > (action === 'SCALE_OUT' ? 1 : 0))));
+      const select = actualField('Trade'), previous = select.value;
+      const choices = [['',eligible.length ? 'Choose a trade' : 'No matching trades'], ...eligible.map(t =>
+        [t.id,[t.source, t.contract, t.status, t.remaining ? t.remaining + ' left' : journalDate(t.exitTime)].join(' · ')])];
+      select.innerHTML = choices.map(([id,label]) => '<option value="' + esc(id) + '">' + esc(label) + '</option>').join('');
+      select.value = eligible.some(t => t.id === previous) ? previous : '';
+      select.required = !start;
+      for (const name of ['Symbol','Type','Strategy']) actualField(name+'Wrap').hidden = !start;
+      actualField('Symbol').required = start;
+      actualField('TradeWrap').hidden = start;
+      actualField('GradeWrap').hidden = !note;
+      for (const name of ['Qty','Price','Fee']) {
+        actualField(name+'Wrap').hidden = note;
+        actualField(name).disabled = note;
+        actualField(name).required = !note && !start && name !== 'Fee';
+      }
+      const qty = actualField('Qty');
+      if (action === 'CLOSE') qty.value = selectedTrade()?.remaining || '';
+      else if (qty.readOnly) qty.value = '';
+      qty.readOnly = action === 'CLOSE';
+      setText('actualHint', start ? 'Leave quantity and price blank to plan a trade. Use the net premium for spreads.'
+        : note ? 'Review any saved trade, including completed broker trades.'
+        : 'Fills apply only to manual trades. Include fees for net P/L. Use the net premium for spreads.');
+    }
+
+    function renderActualJournal(journal) {
+      const {openTrades=[],completedTrades=[],timeline=[],fills=[],scaleOuts=[]} = journal;
+      // V2 stores imported fills outside its timeline. Other ledgers can
+      // expose the same event through all three lists.
+      const eventsById = new Map([...timeline,...fills,...scaleOuts].map(row => [row.id,row]));
+      const events = [...eventsById.values()].sort((a,b) => Date.parse(b.timestamp) - Date.parse(a.timestamp));
+      journalTrades = [...openTrades,...completedTrades];
+      setText('actualNotice', [journal.notice, journalTrades.some(t => t.source === 'V2') ? '* V2 reported P/L has unverified fees.' : '', journal.syncedAt ? 'Last broker sync ' + journalDate(journal.syncedAt) + ' ET.' : ''].join(' '));
+      journalTable('actualOpen', ['Contract','Source','Status','Entry ET','Strategy','Bought','Left','Avg buy','Avg sale','Fees','Realized gross','V2 reported*'],
+        openTrades.map(t => [t.contract,t.source,t.status,journalDate(t.entryTime),t.strategy,t.qty,t.remaining,
+          money(t.avgEntry),money(t.avgExit),money(t.fees),money(t.grossPnl),money(t.reportedPnl)]), 'No open journal trades.');
+      journalTable('actualClosed', ['Contract','Source','Entry ET','Exit ET','Contracts','Avg buy','Avg sale','Gross','Fees','Net','V2 reported*','Grade','Latest review'],
+        completedTrades.map(t => [t.contract,t.source,journalDate(t.entryTime),journalDate(t.exitTime),t.qty,
+          money(t.avgEntry),money(t.avgExit),money(t.grossPnl),money(t.fees),money(t.netPnl),money(t.reportedPnl),t.grade,t.notes?.at(-1)?.reason]),
+        'Completed trades will appear after the final sale.');
+      journalTable('actualFills', ['Time ET','Contract','Source','Event','Status','Qty','Premium','Fees','Gross P/L','Strategy','Grade','Notes'],
+        events.map(r => [journalDate(r.timestamp),r.contract,r.source,r.action?.replaceAll('_',' '),r.status,r.qty,
+          money(r.price),money(r.fees),money(r.realizedPnl),r.strategy,r.grade,r.reason]), 'No recorded events.');
+      actualMode();
+      renderSavedBriefs(journal);
+    }
+
+    async function actualRequest(path, button, body) {
+      if (journalBusy) return;
+      journalBusy = true;
+      const fields = ['Qty','Price','Fee','Time','Grade','Note','Symbol','Strategy','Trade','Action','Type'];
+      const draft = fields.map(name => actualField(name).value);
+      setLoading(button,true);
+      setText('actualStatus', 'Updating journal…');
+      try {
+        const response = await fetch(apiUrl('/api/journal'+path), body ? {
+          method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify(body)
+        } : {cache:'no-store'});
+        const data = await response.json();
+        if (!response.ok || data.error || (path === '/event' && data.ok !== true)) throw new Error(data.error || 'Journal update failed.');
+        if (path === '/event') pendingJournalEvent = null;
+        if (path === '/event' && fields.every((name,i) => actualField(name).value === draft[i])) {
+          for (const field of ['Qty','Price','Fee','Time','Grade','Note','Symbol','Strategy']) actualField(field).value = '';
+          if (body.action === 'START') actualField('Action').value = 'BUY_FILL';
+          if (body.action === 'CLOSE') actualField('Action').value = 'NOTE';
+        }
+        renderActualJournal(data.journal || data);
+        setText('actualStatus', (data.message || 'Journal updated.') + ' This journal never sends orders.');
+      } catch (error) {
+        const message = error.message + ' Refresh the journal before retrying.';
+        setText('actualStatus',message);
+        toast(message,'error');
+      } finally {
+        setLoading(button,false);
+        journalBusy = false;
+      }
+    }
+    async function refreshRealJournal() { await actualRequest('', 'reloadActualBtn'); }
+    bind('reloadActualBtn', refreshRealJournal);
+    bind('syncActualBtn', () => actualRequest('/sync','syncActualBtn',{}));
+    bind('actualAction', actualMode,'change');
+    bind('actualTrade', actualMode,'change');
+    bind('actualForm', event => {
+      event.preventDefault();
+      if (journalBusy) return;
+      const value = name => actualField(name).value.trim();
+      const action = value('Action'), row = action === 'START' ? null : selectedTrade();
+      if (action !== 'START' && !row) return toast('Choose a journal trade first.','warn');
+      const body = {action,tradeId:row?.id,contract:row?.contract || value('Symbol'),
+        type:row?.type || value('Type'),reason:value('Note')};
+      if (value('Time')) body.timestamp = new Date(value('Time')).toISOString();
+      if (action === 'NOTE') body.grade = value('Grade');
+      else {
+        if (action === 'START') body.strategy = value('Strategy');
+        if (value('Fee') && !value('Qty')) return toast('Record fees with a completed fill.','warn');
+        for (const name of ['Qty','Price','Fee']) if (value(name)) body[name === 'Fee' ? 'fees' : name.toLowerCase()] = Number(value(name));
+      }
+      // The server may have recorded a fill even when its response was lost.
+      // Keep the same request ID for an unchanged retry in this dashboard.
+      const content = JSON.stringify(body);
+      if (pendingJournalEvent?.content !== content) {
+        pendingJournalEvent = {content, clientRequestId:crypto.randomUUID()};
+      }
+      return actualRequest('/event','recordActualBtn',{...body,clientRequestId:pendingJournalEvent.clientRequestId});
+    }, 'submit');
+
+
     function renderBacktest(state) {
       const report = state.raw?.calculated?.backtestReport || {};
       const summary = document.createElement('div');
@@ -1504,8 +2097,13 @@
       ctx.fillStyle = '#070d16';
       ctx.fillRect(0, 0, canvas.width, canvas.height);
       const rows = state.history.chart?.length ? state.history.chart : [{ slv: state.market.slv, spot: state.market.silver, volume: state.volume.currentVolume, bull: state.levels.bullTrigger, bear: state.levels.bearTrigger, vwap: state.levels.vwap }];
-      const values = rows.flatMap(r => [r.slv, r.bull, r.bear, r.vwap]).map(Number).filter(Number.isFinite);
-      if (!values.length) { ctx.fillStyle = '#93a4bb'; ctx.font = '18px sans-serif'; ctx.fillText('Waiting for SLV snapshots.', 28, 160); return; }
+      const values = rows.flatMap(r => [r.slv, r.bull, r.bear, r.vwap]).filter(Number.isFinite);
+      if (!values.length || rows.length < 2) {
+        ctx.fillStyle = '#93a4bb'; ctx.font = '27px system-ui'; ctx.textAlign = 'center';
+        ctx.fillText('Waiting for two SLV snapshots', canvas.width / 2, canvas.height / 2);
+        ctx.textAlign = 'left';
+        return;
+      }
       const min = Math.min(...values), max = Math.max(...values);
       const x = i => 44 + i * ((canvas.width - 88) / Math.max(rows.length - 1, 1));
       const y = v => 245 - ((Number(v) - min) / Math.max(max - min, .01)) * 205;
@@ -1626,20 +2224,27 @@
       const input = document.getElementById('contractsInput');
       if (input) input.value = String(contracts);
       renderPlanningAssumptions(TradeState);
-      runAction('updateSizeBtn', '/api/inputs', { inputs: { contracts }, autoLog: false }, `Planning size updated to ${contracts} ${contracts === 1 ? 'contract' : 'contracts'}`);
+      runAction('updateSizeBtn', '/api/inputs', { inputs: { contracts }, autoLog: false }, `Planning size updated to ${contracts} ${contracts === 1 ? 'contract' : 'contracts'}`, ['contractsInput']);
     }
 
     function trackPosition() {
-      const contracts = planningContractsValue(true);
-      runAction('trackPositionBtn', '/api/inputs', { inputs: { trackPosition: true, contracts }, autoLog: false }, 'Paper plan tracking enabled');
+      const stop = String(TradeState.raw?.inputs?.trackPosition).toLowerCase() === 'true';
+      if (!stop && TradeState.signals.positionManagement?.active) return toast('Broker position management is active.', 'warn');
+      if (!stop && (!TradeState.option.selectedContractSymbol || pendingOptionSelection?.staged)) return toast('Select a contract in Options Chain first.', 'warn');
+      if (!stop && document.getElementById('entryOverrideInput').dataset.edited) return toast('Save the entry override in Options Chain first.', 'warn');
+      const inputs = stop ? {trackPosition:false} : {trackPosition:true, contracts:planningContractsValue(true)};
+      runAction('trackPositionBtn', '/api/inputs', {inputs, autoLog:false},
+        stop ? 'Paper tracking stopped' : 'Tracking the selected paper plan', stop ? [] : ['contractsInput']);
     }
 
     function savePlan() {
+      const override = document.getElementById('entryOverrideInput');
+      if (override.validity?.badInput || (override.value && !(override.valueAsNumber > 0))) return toast('Enter a positive entry price or leave it blank.', 'warn');
       const inputs = {
         contracts: planningContractsValue(true),
         optionEntryOverride: document.getElementById('entryOverrideInput').value === '' ? '' : Number(document.getElementById('entryOverrideInput').value)
       };
-      runAction('savePlanBtn', '/api/inputs', { inputs, autoLog: false }, 'Planning assumptions saved - no order placed');
+      runAction('savePlanBtn', '/api/inputs', { inputs, autoLog: false }, 'Planning assumptions saved', ['contractsInput','entryOverrideInput']);
     }
 
     async function saveSettings() {
@@ -1652,12 +2257,14 @@
         expectedSilverMax: Number(document.getElementById('silverMaxInput').value || 75)
       };
       if (!(config.expectedSilverMax>config.expectedSilverMin && config.expectedSilverMin>0)) return toast('Check the silver price bounds.', 'warn');
-      await runAction('saveSettingsBtn', '/api/inputs', { inputs, config, autoLog: false }, 'Settings saved');
-      for (const input of document.querySelectorAll('#settingsDetails input')) delete input.dataset.edited;
+      if (document.getElementById('optionSymbolInput').dataset.edited) config.selectedOptionSymbol = inputs.optionSymbol;
+      await runAction('saveSettingsBtn', '/api/inputs', { inputs, config, autoLog: false }, 'Settings saved', settingsInputs);
     }
 
     function toggleAlerts() {
       alertsEnabled = !alertsEnabled;
+      setText('alertsBtn', alertsEnabled ? 'Alerts on' : 'Alerts off');
+      document.getElementById('alertsBtn').setAttribute('aria-pressed', String(alertsEnabled));
       toast(`Alerts ${alertsEnabled ? 'enabled' : 'muted'}`, alertsEnabled ? 'success' : 'warn');
     }
 
@@ -1948,23 +2555,29 @@
       if (!el) return;
       const next = String(value ?? '');
       el.dataset.stateValue = next;
-      if (document.activeElement === el) return;
+      if (el.dataset.edited || document.activeElement === el) return;
       if (el.value !== next) el.value = next;
     }
 
     function line(values, color, x, y, width = 2, dash = []) {
       const ctx = document.getElementById('chart').getContext('2d');
       ctx.beginPath(); ctx.strokeStyle = color; ctx.lineWidth = width; ctx.setLineDash(dash);
-      values.forEach((v, i) => { if (!Number.isFinite(Number(v))) return; i ? ctx.lineTo(x(i), y(v)) : ctx.moveTo(x(i), y(v)); });
+      let drawing = false;
+      values.forEach((v, i) => {
+        if (!Number.isFinite(v)) { drawing = false; return; }
+        if (drawing) ctx.lineTo(x(i), y(v));
+        else ctx.moveTo(x(i), y(v));
+        drawing = true;
+      });
       ctx.stroke(); ctx.setLineDash([]);
     }
 
     function normalizedOverlay(values, priceValues) {
-      const clean = values.map(Number).filter(Number.isFinite);
+      const clean = values.filter(Number.isFinite);
       if (!clean.length) return [];
       const minSpot = Math.min(...clean), maxSpot = Math.max(...clean);
       const minPrice = Math.min(...priceValues), maxPrice = Math.max(...priceValues);
-      return values.map(value => Number.isFinite(Number(value)) ? minPrice + ((value - minSpot) / Math.max(.01, maxSpot - minSpot)) * (maxPrice - minPrice) : null);
+      return values.map(value => Number.isFinite(value) ? minPrice + ((value - minSpot) / Math.max(.01, maxSpot - minSpot)) * (maxPrice - minPrice) : null);
     }
 
     function setLoading(id, loading) {
@@ -2036,6 +2649,7 @@
     function compactSymbol(v) { return String(v || '').toUpperCase().replace(/[^A-Z0-9]/g, ''); }
     function esc(v) { return String(v ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;', "'":'&#039;'}[c])); }
 
+    showTab(explicitTab ? savedTab : 'planning', false);
     refreshDashboard(false);
     setInterval(() => refreshDashboard(false), 15000);
   </script>

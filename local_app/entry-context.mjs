@@ -1,6 +1,6 @@
 import {closeMinute} from './session.mjs';
 // V2: conservative context checks and observable paper outcomes. No order routing.
-export const VERSION = '2.2.0';
+export const VERSION = '2.3.0';
 export function isFresh(t, now, sec=60) {
   const age=(now-Date.parse(t||''))/1000;
   return Number.isFinite(age)&&age>=-5&&age<=sec;
@@ -50,7 +50,7 @@ export async function refreshCalendar(cache={}, now=Date.now(), fetchImpl=fetch)
   const feeds={...previous};
   await Promise.all(calendarFeeds.map(async url=>{
     try {
-      const response=await fetchImpl(url,{signal:AbortSignal.timeout(5000),headers:{'user-agent':'SLV-Trader/2.2 economic calendar'}});
+      const response=await fetchImpl(url,{signal:AbortSignal.timeout(5000),headers:{'user-agent':'SLV-Trader/2.3 economic calendar'}});
       if(!response.ok)throw Error('HTTP '+response.status);
       const events=parseCalendar(await response.text());
       if(!events.some(e=>e.time>=now-86400000))throw Error('No current or future covered events');
@@ -127,6 +127,7 @@ export function paperTick(records=[], candidate, quotes={}, now=Date.now(), fee=
       if (q.bid === 0) (r.noBid ??= {})[key] = true;
       else r[key] = pnl;
       (r.observedAt ??= {})[key] = at;
+      (r.observedBid ??= {})[key] = q.bid;
       changed = true;
     }
     if (e.date === r.date) {
@@ -154,6 +155,9 @@ export function paperTick(records=[], candidate, quotes={}, now=Date.now(), fee=
   records.push({
     symbol, stage, setup, dte, expiration, delta, volume, score, stopSLV, version,
     ask:q.ask, bid:q.bid, quoteAt:q.quoteAt, time:now, date:e.date, closeAt, fee,
+    planContracts:Number.isSafeInteger(candidate.planContracts) && candidate.planContracts > 0 ? candidate.planContracts : null,
+    entryReason:typeof candidate.entryReason === 'string' ? candidate.entryReason.slice(0,350) : null,
+    selectedSymbol:typeof candidate.selectedSymbol === 'string' ? candidate.selectedSymbol.slice(0,64) : null,
     p30:null, p60:null, eod:null, expiry:null, best:null, worst:null, closed:false
   });
   return true;

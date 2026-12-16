@@ -1,15 +1,33 @@
-# SLV Command Center · Astra 2.2.0
+# SLV Command Center · Astra 2.3.0
 
-Local SLV options dashboard for Node.js 22 or later. Signals and simulated outcomes only. The app does not send, change or cancel orders.
+Local SLV options analysis, position monitoring and trade journal for Node.js 22 or later. The app does not send, change or cancel orders.
 
 ## Start on a Mac
 
-1. Press Control+C in the old V2 Terminal to free port 8798.
-2. Expand the complete Mac ZIP and double-click `Install-Astra.command`. From a source checkout, the installer is in `mac/`. It installs a separate copy in `~/Documents/Codex/SLV-Trader-Astra`, copies any existing V2 .env and local state once, and creates `~/Desktop/Astra.command`. Keep both folders private.
-3. The installer starts Astra. Check the header for V2.2.0 at http://127.0.0.1:8798 and keep Terminal open. On later launches double-click the Desktop shortcut. The two versions share a port and must be run separately.
+1. Press Control+C in the Terminal running V2 or Astra to free port 8798.
+2. Expand the complete Mac ZIP and double-click `Install-Astra.command`. From a source checkout, the installer is in `mac/`. It installs in `~/Documents/Codex/SLV-Trader-Astra` and creates `~/Desktop/Astra.command`. A first installation copies V2's .env and local state. An update keeps Astra's credentials, settings, history and log, makes a dated backup, and restores the previous installation if the update fails. Keep these folders private.
+3. The installer starts Astra. Check the header for V2.3.0 at http://127.0.0.1:8798 and keep Terminal open. On later launches double-click the Desktop shortcut. V2 and Astra share a port and must be run separately.
 4. Click **Start Live** by 9:35 a.m. ET. Confirm the account, holdings, quote times, silver price range, macro symbols and feed subscriptions. Review the round-trip fee per contract in **Settings**. Use **Journal** for version-specific paper results.
 
 For development, run `npm test` then `npm start` from the repository root. This uses the local .env port or 8787. The older `start-terminal.command` uses the environment port or 8788. Use the URL printed by the server. Load the dashboard over HTTP. Browser requests from other origins are blocked.
+
+## Workspaces
+
+The interface follows the five workspaces in the original local V2. Your selected workspace is remembered, and an open position stays visible in the header while you work elsewhere.
+
+| Workspace | Purpose |
+| --- | --- |
+| Position | Broker holdings, position-specific levels, management signal, reconciled runner information and the intraday chart. Unverified holdings or quotes are identified explicitly. |
+| Play Finder | New trade candidates, timing checks, plan size, option chain, projections, market context and reasons for waiting. Unsaved inputs survive live refreshes and tab changes. |
+| Brief | Morning, opening range, intraday, power hour, end-of-day, position, post-trade and tomorrow-preparation briefs. Copy the data or a ChatGPT-ready package, or save a brief in the journal. |
+| Journal | Manual fills, read-only Tastytrade fill import, scale-outs, completed trades, notes, user grades, legacy V2 history and separate simulated outcomes. |
+| Settings | Symbol, silver validation range, paper trading fees and diagnostics. |
+
+Briefs are generated from the current application data and its timestamps. They do not fetch a new AI opinion. Missing values stay unavailable, and old session levels are not presented as executable entry instructions. A setup score is a checklist, not a win probability.
+
+Trade history keeps manual records, broker imports and paper observations distinct. Recorded fees are required to calculate net completed-trade P/L. The updater preserves V2's separate `local_app/data/trade-history.json` in a private migration copy. Its totals are labeled as reported values with fees unverified. Runner information requires a matching broker account, contract, quantity, cost basis and fresh bid. History alone never creates a live holding. Repeated saves with the same request ID are recorded once.
+
+The original V2's live order submission, replacement and cancellation controls are not included in Astra 2.3. Execute and manage orders in your broker. Runner information uses verified fills and the existing position levels. The original automatic runner sell quantities and trailing-stop rules are not used. The V2 project remains available separately.
 
 ## Entry rules
 
