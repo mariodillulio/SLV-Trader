@@ -70,7 +70,9 @@ export function normalizeMetalPriceSilver(payload = {}, {
   const rates = payload.rates || {};
   const price = numberOrNull(rates.USDXAG)
     ?? (numberOrNull(rates.XAG) && numberOrNull(rates.XAG) > 0 ? 1 / numberOrNull(rates.XAG) : null);
-  const timestamp = payload.timestamp ? new Date(Number(payload.timestamp) * 1000).toISOString() : new Date().toISOString();
+  const epoch = numberOrNull(payload.timestamp);
+  const date = epoch !== null && epoch > 0 ? new Date(epoch * 1000) : null;
+  const timestamp = date && Number.isFinite(date.getTime()) ? date.toISOString() : null;
   const silver = {
     source: 'MetalPriceAPI',
     provider: 'MetalPriceAPI',
@@ -131,6 +133,7 @@ export function invalidSilver({
 }
 
 function numberOrNull(value) {
+  if (value === null || value === undefined || value === '') return null;
   const n = Number(value);
   return Number.isFinite(n) ? n : null;
 }
